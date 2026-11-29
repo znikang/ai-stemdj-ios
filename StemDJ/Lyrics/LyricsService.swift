@@ -107,14 +107,12 @@ final class LyricsService: @unchecked Sendable {
     }
 
     private func transcribe(_ audio: [Float], language: String?, status: @escaping (String) -> Void) async throws -> [(text: String, words: [HeardWord])] {
-        lock.lock()
-        let loaded = whisper
-        lock.unlock()
+        let loaded = lock.withLock { whisper }
         let w: WhisperKit
         if let loaded { w = loaded } else {
             status("第一次使用：下載 Whisper 模型（約 630 MB）…")
             w = try await WhisperKit(WhisperKitConfig(model: Self.model, downloadBase: Self.modelDir))
-            lock.lock(); whisper = w; lock.unlock()
+            lock.withLock { whisper = w }
         }
         status("聽寫人聲（Whisper）…")
         let options = DecodingOptions(language: language, detectLanguage: language == nil,
