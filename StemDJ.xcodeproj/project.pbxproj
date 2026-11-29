@@ -140,9 +140,9 @@
 		469F863D852E20B77BC15A01 /* Separator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DA4AAFBE09A4F6C245E60F3B; };
 		FDF7FA8F11B75C9CA6494492 /* StemEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1C5BA6E82A8D2A23BCA3D02; };
 		7E50BF06AD031A2A59F147F8 /* WavIO.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 271BB7B04832ECA1D5D33EBC; };
-		53612486404049387889134A /* dsp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2025443B2C5EB5E561621840; };
-		8B4789786207FA8714CCECEC /* model_apply.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CF72B96E56516A746BB7CAEC; };
-		752D60431BD81707BD58B4C8 /* model_inference.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A725FA1D0C7971DE97BCF5E; };
+		53612486404049387889134A /* dsp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2025443B2C5EB5E561621840; settings = {COMPILER_FLAGS = "-w"; }; };
+		8B4789786207FA8714CCECEC /* model_apply.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CF72B96E56516A746BB7CAEC; settings = {COMPILER_FLAGS = "-w"; }; };
+		752D60431BD81707BD58B4C8 /* model_inference.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A725FA1D0C7971DE97BCF5E; settings = {COMPILER_FLAGS = "-w"; }; };
 		50436E9E02D84796750EF5C0 /* LyricsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73FEA68053A49D5BADA10832; };
 		23593317C20E06210DFECFAA /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A035D0228B9F95C5CEE3CAE5; };
 		14B46C97A295E44CDCEE92E1 /* MacClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82094916664A673393532CB3; };

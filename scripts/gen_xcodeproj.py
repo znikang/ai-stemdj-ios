@@ -75,8 +75,10 @@ for rel, (subdirs, files) in sorted(groups.items()):
                 f"path = {q(os.path.basename(rel))}; sourceTree = \"<group>\"; }};\n")
 
 for f in sources:
+    # Third-party code (demucs.onnx, ...): its warnings are not ours to fix.
+    extra = ' settings = {COMPILER_FLAGS = "-w"; };' if "/third_party/" in f else ""
     objs.append(f"\t\t{oid('build', f)} /* {os.path.basename(f)} in Sources */ = {{isa = PBXBuildFile; "
-                f"fileRef = {oid('ref', f)}; }};\n")
+                f"fileRef = {oid('ref', f)};{extra} }};\n")
 
 # Asset catalog (app icon) as one resource.
 ASSETS = f"{SRC}/Assets.xcassets"
