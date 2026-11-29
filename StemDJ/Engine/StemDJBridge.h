@@ -1,0 +1,50 @@
+// Plain C interface to the shared C++ core (StemEngine, BeatTracker, WAV I/O),
+// so Swift can call it through the bridging header. Same functions the
+// Android app exposes over JNI (app/src/main/cpp/jni_bridge.cpp).
+#pragma once
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct SDJEngine SDJEngine;
+
+SDJEngine* sdj_create(double outputSampleRate);
+void sdj_destroy(SDJEngine* e);
+// Only while the audio unit is stopped.
+void sdj_set_output_rate(SDJEngine* e, double outputSampleRate);
+
+// Audio thread: fills non-interleaved stereo. Never blocks or allocates.
+void sdj_render(SDJEngine* e, float* left, float* right, int frames);
+
+// Loads up to 6 stem WAVs (drums, bass, other, vocals, guitar, piano) onto a
+// deck. Returns NULL, or an error message valid until the next call.
+const char* sdj_load_stems(SDJEngine* e, int deck, const char* const* paths, int count);
+void sdj_collect_garbage(SDJEngine* e);
+
+void sdj_set_playing(SDJEngine* e, int deck, bool playing);
+void sdj_seek(SDJEngine* e, int deck, double seconds);
+void sdj_set_rate(SDJEngine* e, int deck, float rate);
+void sdj_set_keylock(SDJEngine* e, int deck, bool on);
+void sdj_set_scratch(SDJEngine* e, int deck, bool on);
+void sdj_set_scratch_velocity(SDJEngine* e, int deck, float v);
+void sdj_set_bend(SDJEngine* e, int deck, float b);
+void sdj_set_deck_gain(SDJEngine* e, int deck, float g);
+void sdj_set_stem_mute(SDJEngine* e, int deck, int stem, bool muted);
+void sdj_set_stem_solo(SDJEngine* e, int deck, int stem, bool solo);
+void sdj_set_crossfader(SDJEngine* e, float x);
+void sdj_set_master_gain(SDJEngine* e, float g);
+
+// out[7] = position s, duration s, playing, peak, loaded, BPM now, SYNC factor
+void sdj_deck_state(SDJEngine* e, int deck, float* out);
+
+// Beats of a (drums) WAV. Writes up to `capacity` beat times; returns the count
+// (0 = none). *bpm average tempo, *downbeat first beat of a bar.
+int sdj_analyze_beats(const char* wavPath, double* beats, int capacity, double* bpm, int* downbeat);
+void sdj_set_beat_grid(SDJEngine* e, int deck, const double* beats, int count, int downbeat);
+void sdj_set_sync(SDJEngine* e, int deck, bool on);
+
+#ifdef __cplusplus
+}
+#endif

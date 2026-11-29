@@ -1,0 +1,313 @@
+import Foundation
+import SwiftUI
+
+enum DeckStatus: Equatable { case empty, loading, ready, error(String) }
+
+struct DeckState: Equatable {
+    var status: DeckStatus = .empty
+    var key: String?
+    var title = ""
+    var position: Double = 0
+    var duration: Double = 0
+    var playing = false
+    var peak: Float = 0
+    var muted = [Bool](repeating: false, count: 6)
+    var solo = [Bool](repeating: false, count: 6)
+    var volume: Float = 1
+    var tempo: Float = 1
+    var keylock = true
+    var cue: Double = 0
+    var beats: [Double] = []
+    var downbeat = 0
+    var bpm: Float = 0
+    var sync = false
+    var lyrics: SongLyrics?
+    var lyricsStatus = ""
+}
+
+/// A song on its way through the Mac.
+struct MacJob: Identifiable, Equatable {
+    var id: String  // file name while uploading, then the song key
+    var title: String
+    var stage: String
+    var progress: Double
+    var done = false
+    var error: String?
+}
+
+/// App state: two decks on the shared C++ engine, the library and the Mac link.
+@MainActor
+final class DJModel: ObservableObject {
+    @Published var decks = [DeckState(), DeckState()]
+    @Published var crossfader: Float = 0.5
+    @Published private(set) var songs: [Song] = []
+    @Published private(set) var jobs: [MacJob] = []
+
+    let audio = AudioEngine()
+    let store = SongStore()
+    let mac = MacClient()
+    private var h: OpaquePointer { audio.handle }
+    private var timer: Timer?
+    private var tick = 0
+
+    init() {
+        for d in 0..<2 { sdj_set_keylock(h, Int32(d), true) }
+        songs = store.list()
+        mac.startDiscovery()
+        // Playback state ~30x/s.
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.poll() }
+        }
+    }
+
+    private func poll() {
+        var buf = [Float](repeating: 0, count: 7)
+        tick += 1
+        for d in 0..<2 {
+            sdj_deck_state(h, Int32(d), &buf)
+            var s = decks[d]
+            s.position = Double(buf[0])
+            s.duration = Double(buf[1])
+            s.playing = buf[2] > 0.5
+            s.peak = buf[3]
+            s.bpm = buf[5]
+            // SYNC moved the speed: show it on the tempo fader.
+            if tick % 15 == 0 && s.sync && abs(buf[6] - 1) > 0.004 {
+                s.tempo = min(1.5, max(0.5, s.tempo * buf[6]))
+                sdj_set_rate(h, Int32(d), s.tempo)
+            }
+            if s != decks[d] { decks[d] = s }
+        }
+        if tick % 30 == 0 { sdj_collect_garbage(h) }
+    }
+
+    // MARK: - library
+
+    func refreshLibrary() { songs = store.list() }
+
+    func delete(_ song: Song) {
+        for d in 0..<2 where decks[d].key == song.key {
+            sdj_set_playing(h, Int32(d), false)
+            decks[d] = DeckState()
+        }
+        store.delete(song.key)
+        refreshLibrary()
+    }
+
+    /// A picked audio file: already separated -> load it; else send it to the Mac.
+    func importFile(_ url: URL, toDeck deck: Int?) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        // Copy into tmp: the picked file may vanish (iCloud, other apps).
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let local = tmp.appendingPathComponent(url.lastPathComponent)
+        do { try FileManager.default.copyItem(at: url, to: local) } catch {
+            flash("讀不了這個檔案：\(error.localizedDescription)")
+            return
+        }
+        let title = url.deletingPathExtension().lastPathComponent
+        guard let key = SongStore.fileKey(local) else { return }
+        if store.hasStems(key), let song = songs.first(where: { $0.key == key }) {
+            if let deck { load(song, to: deck) }
+            return
+        }
+        separateOnMac(file: local, key: key, title: title, deck: deck)
+    }
+
+    private func separateOnMac(file: URL, key: String, title: String, deck: Int?) {
+        setJob(MacJob(id: key, title: title, stage: "準備上傳", progress: 0))
+        if let deck {
+            sdj_set_playing(h, Int32(deck), false)
+            decks[deck] = DeckState(status: .loading, key: key, title: title)
+        }
+        Task {
+            do {
+                let macId = try await mac.separate(file: file, title: title, outDir: store.dir(key)) { [weak self] stage, p in
+                    self?.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
+                }
+                try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                let song = Song(key: key, title: title)
+                store.save(song)
+                setJob(MacJob(id: key, title: title, stage: "完成，已加入曲庫", progress: 1, done: true))
+                refreshLibrary()
+                if let deck, decks[deck].key == key { load(song, to: deck) }
+                pollMacLyrics(key: key, macId: macId)
+            } catch {
+                setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
+                if let deck, decks[deck].key == key { decks[deck].status = .error(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func setJob(_ j: MacJob) {
+        if let i = jobs.firstIndex(where: { $0.id == j.id }) { jobs[i] = j } else { jobs.insert(j, at: 0) }
+    }
+
+    @Published var message: String?
+    func flash(_ m: String) { message = m }
+
+    // MARK: - decks
+
+    func load(_ song: Song, to deck: Int) {
+        let d = Int32(deck)
+        sdj_set_playing(h, d, false)
+        var s = DeckState(status: .loading, key: song.key, title: song.title)
+        s.keylock = decks[deck].keylock
+        decks[deck] = s
+        let paths = store.stemURLs(song.key).map(\.path)
+        let store = self.store
+        let handle = h
+        Task.detached(priority: .userInitiated) {
+            // Load (~1 s for 6 stems) and beats off the main thread.
+            let err: String? = paths.withCStrings { ptrs in
+                sdj_load_stems(handle, d, ptrs, Int32(ptrs.count)).map { String(cString: $0) }
+            }
+            let beats = err == nil ? store.beats(song.key) : nil
+            let lyrics = (try? Data(contentsOf: store.dir(song.key).appendingPathComponent("lyrics.json")))
+                .flatMap { try? JSONDecoder().decode(SongLyrics.self, from: $0) }
+            await MainActor.run { [weak self] in
+                guard let self, self.decks[deck].key == song.key else { return }
+                if let err { self.decks[deck].status = .error(err); return }
+                for st in 0..<6 {
+                    sdj_set_stem_mute(handle, d, Int32(st), false)
+                    sdj_set_stem_solo(handle, d, Int32(st), false)
+                }
+                sdj_set_rate(handle, d, 1)
+                sdj_set_sync(handle, d, false)
+                sdj_set_keylock(handle, d, self.decks[deck].keylock)
+                if let b = beats { b.beats.withUnsafeBufferPointer { sdj_set_beat_grid(handle, d, $0.baseAddress, Int32($0.count), Int32(b.downbeat)) } }
+                self.decks[deck].status = .ready
+                self.decks[deck].beats = beats?.beats ?? []
+                self.decks[deck].downbeat = beats?.downbeat ?? 0
+                self.decks[deck].lyrics = lyrics
+                if let bpm = beats?.bpm, var song2 = self.songs.first(where: { $0.key == song.key }), song2.bpm == nil {
+                    song2.bpm = bpm
+                    self.store.save(song2)
+                    self.refreshLibrary()
+                }
+                if lyrics == nil { self.fetchLrcLib(deck: deck, key: song.key, title: song.title) }
+            }
+        }
+    }
+
+    func togglePlay(_ deck: Int) { sdj_set_playing(h, Int32(deck), !decks[deck].playing) }
+
+    /// CDJ-style: paused -> set the cue here; playing -> back to the cue and pause.
+    func cue(_ deck: Int) {
+        if decks[deck].playing {
+            sdj_set_playing(h, Int32(deck), false)
+            sdj_seek(h, Int32(deck), decks[deck].cue)
+        } else {
+            decks[deck].cue = decks[deck].position
+        }
+    }
+
+    func seek(_ deck: Int, fraction: Double) {
+        sdj_seek(h, Int32(deck), fraction * decks[deck].duration)
+    }
+
+    func toggleMute(_ deck: Int, _ stem: Int) {
+        decks[deck].muted[stem].toggle()
+        sdj_set_stem_mute(h, Int32(deck), Int32(stem), decks[deck].muted[stem])
+    }
+
+    func toggleSolo(_ deck: Int, _ stem: Int) {
+        decks[deck].solo[stem].toggle()
+        sdj_set_stem_solo(h, Int32(deck), Int32(stem), decks[deck].solo[stem])
+    }
+
+    func setVolume(_ deck: Int, _ v: Float) {
+        decks[deck].volume = v
+        sdj_set_deck_gain(h, Int32(deck), v)
+    }
+
+    /// Hand on the tempo fader: SYNC goes off.
+    func setTempo(_ deck: Int, _ t: Float) {
+        if decks[deck].sync { setSync(deck, false) }
+        decks[deck].tempo = t
+        sdj_set_rate(h, Int32(deck), t)
+    }
+
+    func setKeylock(_ deck: Int, _ on: Bool) {
+        decks[deck].keylock = on
+        sdj_set_keylock(h, Int32(deck), on)
+    }
+
+    /// One deck follows at a time.
+    func setSync(_ deck: Int, _ on: Bool) {
+        if on {
+            decks[1 - deck].sync = false
+            sdj_set_sync(h, Int32(1 - deck), false)
+        }
+        decks[deck].sync = on
+        sdj_set_sync(h, Int32(deck), on)
+    }
+
+    func setCrossfader(_ x: Float) {
+        crossfader = x
+        sdj_set_crossfader(h, x)
+    }
+
+    /// The deck the audience hears (for the lyrics line).
+    var onAirDeck: Int? {
+        let ready = (0..<2).filter { decks[$0].status == .ready }
+        let playing = ready.filter { decks[$0].playing }
+        if playing.count == 1 { return playing[0] }
+        if playing.count == 2 { return crossfader <= 0.5 ? 0 : 1 }
+        return ready.first
+    }
+
+    // MARK: - lyrics
+
+    private func fetchLrcLib(deck: Int, key: String, title: String) {
+        decks[deck].lyricsStatus = "搜尋歌詞中…"
+        let duration = decks[deck].duration
+        Task {
+            let l = await LrcLib.find(fileTitle: title, duration: duration)
+            guard decks[deck].key == key else { return }
+            if let l {
+                try? JSONEncoder().encode(l).write(to: store.dir(key).appendingPathComponent("lyrics.json"))
+                decks[deck].lyrics = l
+                decks[deck].lyricsStatus = ""
+            } else {
+                decks[deck].lyricsStatus = "找不到歌詞"
+            }
+        }
+    }
+
+    /// Word-timed lyrics from the Mac (Whisper on the vocals) replace LRCLIB's.
+    private func pollMacLyrics(key: String, macId: String) {
+        Task {
+            let deadline = Date().addingTimeInterval(20 * 60)
+            while Date() < deadline {
+                switch await mac.lyrics(macId) {
+                case .ready(let data):
+                    guard let l = try? JSONDecoder().decode(SongLyrics.self, from: data) else { return }
+                    try? data.write(to: store.dir(key).appendingPathComponent("lyrics.json"))
+                    for d in 0..<2 where decks[d].key == key {
+                        decks[d].lyrics = l
+                        decks[d].lyricsStatus = ""
+                    }
+                    return
+                case .pending:
+                    for d in 0..<2 where decks[d].key == key && decks[d].lyrics == nil {
+                        decks[d].lyricsStatus = "Mac 正在用人聲對歌詞時間…"
+                    }
+                default:
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+}
+
+private extension Array where Element == String {
+    /// [String] -> NUL-terminated C strings for the duration of `body`.
+    func withCStrings<R>(_ body: ([UnsafePointer<CChar>?]) -> R) -> R {
+        let dup = map { strdup($0) }
+        defer { dup.forEach { free($0) } }
+        return body(dup.map { UnsafePointer($0) })
+    }
+}

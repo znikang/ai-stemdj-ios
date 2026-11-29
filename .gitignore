@@ -1,0 +1,6 @@
+StemDJ.xcodeproj/
+build/
+StemDJ/Info.plist
+*.xcuserstate
+xcuserdata/
+.DS_Store

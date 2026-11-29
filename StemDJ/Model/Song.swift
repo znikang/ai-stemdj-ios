@@ -1,0 +1,85 @@
+import CryptoKit
+import Foundation
+
+let kStemNames = ["drums", "bass", "other", "vocals", "guitar", "piano"]
+let kStemLabels = ["鼓", "貝斯", "其他", "人聲", "吉他", "鋼琴"]
+
+/// A separated song in the library: Documents/Songs/<key>/{song.json, <stem>.wav, beats.json, lyrics.json}.
+/// The key is the same as the Mac's job id (SHA-256 of the first MB + size),
+/// so the same file always maps to the same entry on both sides.
+struct Song: Codable, Identifiable, Equatable {
+    var key: String
+    var title: String
+    var addedAt: Date = Date()
+    var bpm: Double?
+    var id: String { key }
+}
+
+struct BeatFile: Codable {
+    var bpm: Double
+    var downbeat: Int
+    var beats: [Double]
+}
+
+/// Songs on disk.
+final class SongStore {
+    let root: URL
+
+    init() {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        root = docs.appendingPathComponent("Songs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    func dir(_ key: String) -> URL { root.appendingPathComponent(key, isDirectory: true) }
+    func stemURLs(_ key: String) -> [URL] { kStemNames.map { dir(key).appendingPathComponent("\($0).wav") } }
+    func hasStems(_ key: String) -> Bool { stemURLs(key).allSatisfy { FileManager.default.fileExists(atPath: $0.path) } }
+
+    func list() -> [Song] {
+        let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return dirs.compactMap { d in
+            guard let data = try? Data(contentsOf: d.appendingPathComponent("song.json")),
+                  let s = try? JSONDecoder().decode(Song.self, from: data), hasStems(s.key) else { return nil }
+            return s
+        }.sorted { $0.addedAt > $1.addedAt }
+    }
+
+    func save(_ s: Song) {
+        try? FileManager.default.createDirectory(at: dir(s.key), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(s).write(to: dir(s.key).appendingPathComponent("song.json"))
+    }
+
+    func delete(_ key: String) { try? FileManager.default.removeItem(at: dir(key)) }
+
+    // MARK: beats
+
+    func beats(_ key: String) -> BeatFile? {
+        let url = dir(key).appendingPathComponent("beats.json")
+        if let d = try? Data(contentsOf: url), let b = try? JSONDecoder().decode(BeatFile.self, from: d) { return b }
+        // Not analysed yet: the drums stem (same tracker as Android, ~1 s).
+        let drums = stemURLs(key)[0].path
+        let cap = 8192
+        var buf = [Double](repeating: 0, count: cap)
+        var bpm = 0.0
+        var downbeat: Int32 = 0
+        let n = Int(sdj_analyze_beats(drums, &buf, Int32(cap), &bpm, &downbeat))
+        guard n >= 4, bpm > 0 else { return nil }
+        let b = BeatFile(bpm: bpm, downbeat: Int(downbeat), beats: Array(buf.prefix(min(n, cap))))
+        try? JSONEncoder().encode(b).write(to: url)
+        return b
+    }
+
+    // MARK: ids
+
+    /// SHA-256 of the first 1 MB + the size, 10 bytes hex (= the Mac's Library.fileID).
+    static func fileKey(_ url: URL) -> String? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        let head = (try? h.read(upToCount: 1 << 20)) ?? Data()
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+        var hasher = SHA256()
+        hasher.update(data: head)
+        hasher.update(data: withUnsafeBytes(of: size) { Data($0) })
+        return hasher.finalize().prefix(10).map { String(format: "%02x", $0) }.joined()
+    }
+}
