@@ -171,6 +171,7 @@ struct DeckCard: View {
             }
             .buttonStyle(.bordered).frame(minHeight: 44)
         }
+        LoopRow(deck: deck)
         HStack(spacing: 8) {
             Image(systemName: "metronome").foregroundStyle(Theme.dim)
             Slider(value: Binding(get: { min(1 + range, max(1 - range, d.tempo)) }, set: { dj.setTempo(deck, $0) }),

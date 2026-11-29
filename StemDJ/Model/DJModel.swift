@@ -22,6 +22,9 @@ struct DeckState: Equatable {
     var downbeat = 0
     var bpm: Float = 0
     var sync = false
+    var loopStart: Double = -1   // loop playing now (s), -1 = none
+    var loopEnd: Double = -1
+    var loopBeats = 0            // size chosen in the LOOP row (beats)
     var lyrics: SongLyrics?
     var lyricsStatus = ""
     var stems = 6
@@ -86,7 +89,7 @@ final class DJModel: ObservableObject {
     }
 
     private func poll() {
-        var buf = [Float](repeating: 0, count: 7)
+        var buf = [Float](repeating: 0, count: 9)
         tick += 1
         for d in 0..<2 {
             sdj_deck_state(h, Int32(d), &buf)
@@ -96,6 +99,9 @@ final class DJModel: ObservableObject {
             s.playing = buf[2] > 0.5
             s.peak = buf[3]
             s.bpm = buf[5]
+            s.loopStart = Double(buf[7])
+            s.loopEnd = Double(buf[8])
+            if s.loopStart < 0 { s.loopBeats = 0 }
             // SYNC moved the speed: show it on the tempo fader.
             if tick % 15 == 0 && s.sync && abs(buf[6] - 1) > 0.004 {
                 s.tempo = min(1.5, max(0.5, s.tempo * buf[6]))
@@ -458,6 +464,8 @@ final class DJModel: ObservableObject {
         let d = Int32(deck)
         let keepTempo: Float = resumeAt != nil ? decks[deck].tempo : 1
         let keepLyrics = resumeAt != nil ? decks[deck].lyrics : nil
+        // Switching the original for the stems mid-loop: keep looping.
+        let keepLoop = resumeAt != nil && decks[deck].loopStart >= 0 ? (decks[deck].loopStart, decks[deck].loopEnd) : nil
         let t0 = Date()
         if resumeAt == nil {
             sdj_set_playing(h, d, false)
@@ -492,6 +500,7 @@ final class DJModel: ObservableObject {
                     // Where the original would be by now (the load took a moment).
                     let elapsed = resume ? Date().timeIntervalSince(t0) * Double(keepTempo) : 0
                     sdj_seek(handle, d, at + elapsed)
+                    if let lp = keepLoop { sdj_set_loop(handle, d, lp.0, lp.1) }
                     if resume { sdj_set_playing(handle, d, true) }
                 }
                 self.decks[deck].status = .ready
@@ -561,6 +570,21 @@ final class DJModel: ObservableObject {
     }
 
     /// One deck follows at a time.
+    /// LOOP: `beats` beats from the beat nearest the playhead, on the beat grid.
+    /// Another size resizes it from the same start; the lit size again exits.
+    func loop(_ deck: Int, beats: Int) {
+        if decks[deck].loopStart >= 0 && decks[deck].loopBeats == beats { exitLoop(deck); return }
+        if sdj_loop_beats(h, Int32(deck), Double(beats)) { decks[deck].loopBeats = beats }
+        else { flash("這首的節拍還沒分析好，等一下再按 LOOP") }
+    }
+
+    func exitLoop(_ deck: Int) {
+        sdj_clear_loop(h, Int32(deck))
+        decks[deck].loopBeats = 0
+        decks[deck].loopStart = -1
+        decks[deck].loopEnd = -1
+    }
+
     func setSync(_ deck: Int, _ on: Bool) {
         if on {
             decks[1 - deck].sync = false

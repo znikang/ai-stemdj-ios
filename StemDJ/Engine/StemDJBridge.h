@@ -36,7 +36,8 @@ void sdj_set_stem_solo(SDJEngine* e, int deck, int stem, bool solo);
 void sdj_set_crossfader(SDJEngine* e, float x);
 void sdj_set_master_gain(SDJEngine* e, float g);
 
-// out[7] = position s, duration s, playing, peak, loaded, BPM now, SYNC factor
+// out[9] = position s, duration s, playing, peak, loaded, BPM now, SYNC factor,
+//          loop start s, loop end s (-1 = no loop)
 void sdj_deck_state(SDJEngine* e, int deck, float* out);
 
 // Beats of a (drums) WAV. Writes up to `capacity` beat times; returns the count
@@ -44,6 +45,10 @@ void sdj_deck_state(SDJEngine* e, int deck, float* out);
 int sdj_analyze_beats(const char* wavPath, double* beats, int capacity, double* bpm, int* downbeat);
 void sdj_set_beat_grid(SDJEngine* e, int deck, const double* beats, int count, int downbeat);
 void sdj_set_sync(SDJEngine* e, int deck, bool on);
+// LOOP: `beats` beats from the beat nearest the playhead (resizes a playing loop). false without beats.
+bool sdj_loop_beats(SDJEngine* e, int deck, double beats);
+void sdj_set_loop(SDJEngine* e, int deck, double startSec, double endSec);
+void sdj_clear_loop(SDJEngine* e, int deck);
 
 // ---- on-device separation (htdemucs, 4 stems; same C++ as the Android app)
 

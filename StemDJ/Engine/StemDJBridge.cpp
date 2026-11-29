@@ -76,6 +76,8 @@ void sdj_deck_state(SDJEngine* e, int d, float* out) {
     out[4] = k.isLoaded() ? 1.f : 0.f;
     out[5] = k.currentBpm();
     out[6] = k.syncFactor();
+    out[7] = static_cast<float>(k.loopStartSec());
+    out[8] = static_cast<float>(k.loopEndSec());
 }
 
 int sdj_analyze_beats(const char* path, double* beats, int capacity, double* bpm, int* downbeat) {
@@ -100,6 +102,9 @@ void sdj_set_beat_grid(SDJEngine* e, int d, const double* beats, int count, int 
 }
 
 void sdj_set_sync(SDJEngine* e, int d, bool on) { e->engine.deck(d).setSync(on); }
+bool sdj_loop_beats(SDJEngine* e, int d, double beats) { return e->engine.deck(d).loopBeats(beats); }
+void sdj_set_loop(SDJEngine* e, int d, double s, double en) { e->engine.deck(d).setLoop(s, en); }
+void sdj_clear_loop(SDJEngine* e, int d) { e->engine.deck(d).clearLoop(); }
 
 }  // extern "C"
 

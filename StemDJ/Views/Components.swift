@@ -122,6 +122,13 @@ struct SeekBar: View {
                         ctx.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(Theme.cue))
                     }
                 }
+                if d.duration > 0, d.loopStart >= 0, d.loopEnd > d.loopStart {  // loop region
+                    let x0 = size.width * d.loopStart / d.duration, x1 = size.width * d.loopEnd / d.duration
+                    let green = Color(red: 0.19, green: 0.64, blue: 0.42)
+                    ctx.fill(Path(CGRect(x: x0, y: 0, width: max(2, x1 - x0), height: size.height)), with: .color(green.opacity(0.35)))
+                    ctx.fill(Path(CGRect(x: x0, y: 0, width: 2, height: size.height)), with: .color(green))
+                    ctx.fill(Path(CGRect(x: x1 - 2, y: 0, width: 2, height: size.height)), with: .color(green))
+                }
                 ctx.fill(Path(CGRect(x: size.width * f - 1.5, y: 0, width: 3, height: size.height)), with: .color(.white))
             }
             .contentShape(Rectangle())
@@ -130,6 +137,32 @@ struct SeekBar: View {
             })
         }
         .accessibilityLabel("播放位置")
+    }
+}
+
+/// LOOP: 1 beat … 8 bars from the beat nearest the playhead, on the beat grid.
+/// Another size resizes the loop; the lit one again (or ✕) exits.
+struct LoopRow: View {
+    @EnvironmentObject var dj: DJModel
+    let deck: Int
+    private static let sizes: [(Int, String)] = [(1, "1拍"), (2, "½"), (4, "1"), (8, "2"), (16, "4"), (32, "8")]
+
+    var body: some View {
+        let d = dj.decks[deck]
+        let on = d.loopStart >= 0
+        HStack(spacing: 5) {
+            VStack(spacing: 0) {
+                Text("LOOP").font(.caption2.bold()).foregroundStyle(on ? Theme.deck[deck] : Theme.dim)
+                Text("小節").font(.caption2).foregroundStyle(Theme.dim)
+            }
+            .frame(width: 34)
+            ForEach(Self.sizes, id: \.0) { beats, label in
+                ToggleBox(label: label, on: on && d.loopBeats == beats, accent: Theme.deck[deck]) { dj.loop(deck, beats: beats) }
+            }
+            if on {
+                ToggleBox(label: "✕", on: false) { dj.exitLoop(deck) }.frame(width: 40)
+            }
+        }
     }
 }
 
