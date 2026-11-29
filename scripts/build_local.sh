@@ -39,6 +39,7 @@ echo "== 編譯（Release）"
 xcodebuild -project StemDJ.xcodeproj -scheme StemDJ -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath build -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$STEMDJ_TEAM" PRODUCT_BUNDLE_IDENTIFIER="$STEMDJ_BUNDLE_ID" STEMDJ_COMMIT="$STEMDJ_COMMIT" \
+  ${STEMDJ_NO_ENTITLEMENTS:+CODE_SIGN_ENTITLEMENTS=} \
   -quiet build
 APP=build/Build/Products/Release-iphoneos/StemDJ.app
 

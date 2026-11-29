@@ -143,7 +143,9 @@ const char* sdj_separate(SDJSeparator* s, const float* left, const float* right,
     s->cancel.store(false);
     s->progress.store(0.f);
     SeparateOptions opt;
-    opt.threads = 1;  // one window at a time: ORT / Core ML parallelise inside
+    opt.threads = 1;          // one window at a time: ORT / Core ML parallelise inside
+    opt.chunkSeconds = 30.0;  // smaller windows: less memory (iOS kills apps above ~3.3 GB)
+    opt.minChunkSeconds = 20.0;
     std::unique_ptr<TrackData> t;
     try {
         t = separate(s->backend, left, right, frames, opt, [s](float p) { s->progress.store(p); }, &s->cancel);

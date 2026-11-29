@@ -8,6 +8,7 @@
 
 		312A09D7309DFFA4151C0F2A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		DEE93F2AEFB58FFCF5467D87 /* StemDJ-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "StemDJ-Bridging-Header.h"; sourceTree = "<group>"; };
+		26FB4150D940AF9EFC2BAB9C /* StemDJ.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StemDJ.entitlements; sourceTree = "<group>"; };
 		EB4889DFE1520432899D10A8 = {isa = PBXGroup; children = (
 				6DC4F2535BDDDE0D3F9DE518,
 				6BCBA45CE2EA2ED73DE7E242,
@@ -17,6 +18,7 @@
 				322CCBE96AAF5AB9A87B4D1F,
 				312A09D7309DFFA4151C0F2A,
 				DEE93F2AEFB58FFCF5467D87,
+				26FB4150D940AF9EFC2BAB9C,
 			); path = StemDJ; sourceTree = "<group>"; };
 		3DE2ADE2AC5DE3329B008F53 /* StemDJApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StemDJApp.swift; sourceTree = "<group>"; };
 		6DC4F2535BDDDE0D3F9DE518 = {isa = PBXGroup; children = (
@@ -248,6 +250,7 @@
 		B373EA90B6F23CCAEDAF6FEE /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = StemDJ/StemDJ.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
@@ -286,6 +289,7 @@
 		03DD51312A9DE8E4A570DD7D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = StemDJ/StemDJ.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";

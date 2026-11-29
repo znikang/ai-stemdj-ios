@@ -21,6 +21,7 @@ FILE_TYPES = {
     ".plist": "text.plist.xml",
     ".md": "net.daringfireball.markdown",
     ".txt": "text",
+    ".entitlements": "text.plist.entitlements",
 }
 COMPILED = {".swift", ".cpp"}
 
@@ -141,6 +142,9 @@ proj_cfg = {
 }
 target_cfg = {
     "CODE_SIGN_STYLE": "Automatic",
+    # Increased Memory Limit (separation). If signing with your Apple ID refuses
+    # it, build with STEMDJ_NO_ENTITLEMENTS=1 (build_local.sh) or clear this.
+    "CODE_SIGN_ENTITLEMENTS": f"{SRC}/StemDJ.entitlements",
     "CURRENT_PROJECT_VERSION": "1",
     "DEVELOPMENT_TEAM": "",
     "ENABLE_PREVIEWS": "YES",

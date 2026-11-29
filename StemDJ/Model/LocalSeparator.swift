@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 
 /// Separation on the iPhone itself: htdemucs (4 stems: drums, bass, other,
 /// vocals) through the same C++ code as the Android app, with ONNX Runtime's
@@ -77,6 +78,7 @@ final class LocalSeparator: @unchecked Sendable {
             sep = sdj_separator_load(manifestURL.path, cacheDir.path, useCoreML, &err)
             guard let s = sep else { throw SepError.message(err.map { String(cString: $0) } ?? "模型載入失敗") }
             report = String(cString: sdj_separator_report(s))
+                + String(format: "可用記憶體：%.1f GB", Double(os_proc_available_memory()) / 1e9)
         }
         guard let s = sep else { return }
         onProgress("解碼音檔", 0)
