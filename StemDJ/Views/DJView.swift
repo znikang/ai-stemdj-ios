@@ -4,26 +4,20 @@ import UniformTypeIdentifiers
 /// iPhone (portrait): Deck A and Deck B stacked, crossfader at the bottom.
 struct DJView: View {
     @EnvironmentObject var dj: DJModel
-    @State private var importTo: Int?
 
     var body: some View {
         VStack(spacing: 8) {
             LyricsStrip()
             ScrollView {
                 VStack(spacing: 10) {
-                    DeckCard(deck: 0, onImport: { importTo = 0 })
-                    DeckCard(deck: 1, onImport: { importTo = 1 })
+                    DeckCard(deck: 0, onImport: { dj.importing = .deck(0) })
+                    DeckCard(deck: 1, onImport: { dj.importing = .deck(1) })
                 }
                 .padding(.horizontal, 12)
             }
             Crossfader()
         }
         .background(Theme.bg)
-        .fileImporter(isPresented: Binding(get: { importTo != nil }, set: { if !$0 { importTo = nil } }),
-                      allowedContentTypes: [.audio]) { result in
-            if case .success(let url) = result, let d = importTo { dj.importFile(url, toDeck: d) }
-            importTo = nil
-        }
     }
 }
 

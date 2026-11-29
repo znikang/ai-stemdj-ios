@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @EnvironmentObject var dj: DJModel
     let onLoaded: () -> Void
-    @State private var importing = false
     @State private var toDelete: Song?
 
     var body: some View {
@@ -71,10 +70,7 @@ struct LibraryView: View {
             }
             .navigationTitle("曲庫")
             .toolbar {
-                Button { importing = true } label: { Image(systemName: "plus") }
-            }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: true) { r in
-                if case .success(let urls) = r { for u in urls { dj.importFile(u, toDeck: nil) } }
+                Button { dj.importing = .library } label: { Image(systemName: "plus") }
             }
             .confirmationDialog("刪除「\(toDelete?.title ?? "")」的分軌？", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }),
                                 titleVisibility: .visible) {

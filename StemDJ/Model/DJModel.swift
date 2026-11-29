@@ -351,6 +351,21 @@ final class DJModel: ObservableObject {
         }
     }
 
+    /// Where the file picker's result goes. One picker for the whole app:
+    /// SwiftUI only presents one .fileImporter per window (a second one, e.g. in
+    /// another tab, silently does nothing).
+    enum ImportTarget: Equatable { case deck(Int), library }
+    @Published var importing: ImportTarget?
+
+    func handlePicked(_ urls: [URL]) {
+        guard let target = importing else { return }
+        importing = nil
+        switch target {
+        case .deck(let d): if let u = urls.first { importFile(u, toDeck: d) }
+        case .library: for u in urls { importFile(u, toDeck: nil) }
+        }
+    }
+
     @Published var message: String?
     func flash(_ m: String) { message = m }
 
