@@ -2,7 +2,7 @@
 # Builds StemDJ for iPhone on this Mac and installs it on the connected iPhone.
 #
 #   scripts/build_local.sh            build + install on the iPhone (USB or same Wi‑Fi)
-#   scripts/build_local.sh --open     only generate the project and open it in Xcode
+#   scripts/build_local.sh --open     open StemDJ.xcodeproj in Xcode (then ▶ Run)
 #
 # First time:
 #   1. Xcode → Settings → Accounts → add your Apple ID (a free one works).
@@ -12,16 +12,6 @@
 #      this again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-if ! command -v xcodegen >/dev/null; then
-  if command -v brew >/dev/null; then
-    echo "== 安裝 XcodeGen（產生 Xcode 專案用）"
-    brew install xcodegen
-  else
-    echo "需要 XcodeGen：先裝 Homebrew（https://brew.sh），或 'mint install yonaskolb/xcodegen'" >&2
-    exit 1
-  fi
-fi
 
 # Signing team: $STEMDJ_TEAM, else the team of the first "Apple Development" certificate.
 if [ -z "${STEMDJ_TEAM:-}" ]; then
@@ -33,8 +23,7 @@ export STEMDJ_TEAM="${STEMDJ_TEAM:-}"
 export STEMDJ_BUNDLE_ID="${STEMDJ_BUNDLE_ID:-com.znikang.stemdj}"
 export STEMDJ_COMMIT="$(git rev-parse --short=7 HEAD 2>/dev/null || echo local)"
 
-echo "== 產生 StemDJ.xcodeproj（team: ${STEMDJ_TEAM:-未設定}, id: $STEMDJ_BUNDLE_ID）"
-xcodegen generate --quiet
+echo "== StemDJ.xcodeproj（team: ${STEMDJ_TEAM:-未設定}, id: $STEMDJ_BUNDLE_ID, $STEMDJ_COMMIT）"
 
 if [ "${1:-}" = "--open" ] || [ -z "$STEMDJ_TEAM" ]; then
   if [ -z "$STEMDJ_TEAM" ]; then
@@ -47,6 +36,7 @@ fi
 echo "== 編譯（Release）"
 xcodebuild -project StemDJ.xcodeproj -scheme StemDJ -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath build -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM="$STEMDJ_TEAM" PRODUCT_BUNDLE_IDENTIFIER="$STEMDJ_BUNDLE_ID" STEMDJ_COMMIT="$STEMDJ_COMMIT" \
   -quiet build
 APP=build/Build/Products/Release-iphoneos/StemDJ.app
 

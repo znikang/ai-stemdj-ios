@@ -17,9 +17,10 @@ the stems are kept on the iPhone.
 ```
 git clone https://github.com/znikang/ai-stemdj-ios && cd ai-stemdj-ios
 scripts/build_local.sh          # builds and installs on the connected iPhone
-scripts/build_local.sh --open   # or: generate the Xcode project and open it
+open StemDJ.xcodeproj           # or in Xcode: Signing → Team = your Apple ID, then ▶
 ```
-Needs Xcode 15+ and Homebrew (the script installs XcodeGen). First time:
+Needs Xcode 15+. After adding or removing source files run
+`python3 scripts/gen_xcodeproj.py` (rewrites StemDJ.xcodeproj). First time:
 1. Xcode → Settings → Accounts → add your Apple ID (a free one works).
 2. iPhone: Settings → Privacy & Security → Developer Mode → on.
 3. After installing: Settings → General → VPN & Device Management → trust your
