@@ -10,7 +10,7 @@ mkdir -p Vendor
 cd Vendor
 
 if [ ! -d onnxruntime.xcframework ] || [ ! -f ort-include/onnxruntime_cxx_api.h ]; then
-  echo "== 下載 ONNX Runtime $ORT_VERSION（iOS）"
+  echo "== 下載 ONNX Runtime ${ORT_VERSION}（iOS）"
   rm -rf ort-tmp onnxruntime.xcframework ort-include
   mkdir ort-tmp
   curl -fL --retry 3 -o ort-tmp/ort.zip "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-$ORT_VERSION.zip"

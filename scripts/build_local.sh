@@ -25,7 +25,7 @@ export STEMDJ_TEAM="${STEMDJ_TEAM:-}"
 export STEMDJ_BUNDLE_ID="${STEMDJ_BUNDLE_ID:-com.znikang.stemdj}"
 export STEMDJ_COMMIT="$(git rev-parse --short=7 HEAD 2>/dev/null || echo local)"
 
-echo "== StemDJ.xcodeproj（team: ${STEMDJ_TEAM:-未設定}, id: $STEMDJ_BUNDLE_ID, $STEMDJ_COMMIT）"
+echo "== StemDJ.xcodeproj（team: ${STEMDJ_TEAM:-未設定}, id: ${STEMDJ_BUNDLE_ID}, ${STEMDJ_COMMIT}）"
 
 if [ "${1:-}" = "--open" ] || [ -z "$STEMDJ_TEAM" ]; then
   if [ -z "$STEMDJ_TEAM" ]; then
@@ -46,7 +46,7 @@ echo "== 安裝到 iPhone"
 DEVICE=$(xcrun devicectl list devices 2>/dev/null | awk '/iPhone/ && /(available|connected)/ {for (i=1;i<=NF;i++) if ($i ~ /^[0-9A-F]{8}-/) {print $i; exit}}')
 if [ -z "$DEVICE" ]; then
   echo "沒找到 iPhone：用線接上、解鎖、在 iPhone 上按「信任這台電腦」，再跑一次。" >&2
-  echo "（app 已編好：$APP）" >&2
+  echo "（app 已編好：${APP}）" >&2
   exit 1
 fi
 xcrun devicectl device install app --device "$DEVICE" "$APP"
