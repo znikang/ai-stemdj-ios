@@ -163,6 +163,7 @@ final class MacClient: ObservableObject {
     /// Sends `file` to the Mac, waits for BS-RoFormer SW and downloads the six stems
     /// into `outDir`. Returns the job id (= song key) for the lyrics.
     func separate(file: URL, title: String, outDir: URL,
+                  onJobId: @escaping @MainActor (String) -> Void = { _ in },
                   onStage: @escaping @MainActor (String, Double) -> Void) async throws -> String {
         guard let mac = pairedAddress() else { throw MacError.notPaired }
         onStage("上傳到 \(mac.name)", 0)
@@ -174,6 +175,7 @@ final class MacClient: ObservableObject {
         let (data, resp) = try await session.upload(for: req, fromFile: file, delegate: progress)
         let up = try parse(data, resp)
         guard let id = up["id"] as? String else { throw MacError.bad }
+        onJobId(id)
 
         var stems: [String] = []
         while true {
@@ -219,6 +221,12 @@ final class MacClient: ObservableObject {
         let o = try await json(mac, "GET", "/jobs/\(id)")
         guard o["status"] as? String == "done" else { throw MacError.server("Mac 還沒分完這首") }
         try await downloadStems(mac, id: id, stems: o["stems"] as? [String] ?? kStemNames, outDir: outDir, onStage: onStage)
+    }
+
+    /// Takes a job out of the Mac's queue, or stops it if it is separating.
+    func cancelJob(id: String) async throws {
+        guard let mac = pairedAddress() else { throw MacError.notPaired }
+        _ = try await json(mac, "POST", "/jobs/\(id)/cancel", body: Data("{}".utf8))
     }
 
     func requestSeparate(id: String) async throws {

@@ -125,7 +125,7 @@ final class DJModel: ObservableObject {
     }
 
     /// A picked audio file: already separated -> load it; else send it to the Mac.
-    func importFile(_ url: URL, toDeck deck: Int?) {
+    func importFile(_ url: URL, toDeck deck: Int?, separate wantStems: Bool? = nil) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         // Copy into tmp: the picked file may vanish (iCloud, other apps).
@@ -148,7 +148,7 @@ final class DJModel: ObservableObject {
         }
         // Play the original right away; separate in the background (or on 「分軌」).
         playMix(deck: deck, file: local, key: key, title: title)
-        if autoSeparate { separate(file: local, key: key, title: title, deck: deck) }
+        if wantStems ?? autoSeparate { separate(file: local, key: key, title: title, deck: deck) }
     }
 
     private func separate(file: URL, key: String, title: String, deck: Int?) {
@@ -162,6 +162,11 @@ final class DJModel: ObservableObject {
     /// htdemucs on this iPhone (4 stems). One song at a time.
     private var localBusy = false
     private var localQueue: [(URL, String, String, Int?)] = []
+    private var localCurrent: String?        // key being separated on the iPhone
+    private var stopping: Set<String> = []   // keys the user stopped (their errors are not failures)
+    /// Mac separations started from here: key -> task, and the Mac's job id once uploaded.
+    private var macTasks: [String: Task<Void, Never>] = [:]
+    private var macJobIds: [String: String] = [:]
 
     private func separateHere(file: URL, key: String, title: String, deck: Int?) {
         setJob(MacJob(id: key, title: title, stage: localBusy ? "排隊中" : "準備", progress: 0))
@@ -177,6 +182,7 @@ final class DJModel: ObservableObject {
         guard !localBusy, !localQueue.isEmpty else { return }
         localBusy = true
         let (file, key, title, deck) = localQueue.removeFirst()
+        localCurrent = key
         let sep = local
         let outDir = store.dir(key)
         let coreML = useCoreML
@@ -206,15 +212,61 @@ final class DJModel: ObservableObject {
                 refreshLibrary()
                 if let deck { stemsArrived(deck, song) }
             } catch {
-                setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
-                if let deck { separationFailed(deck, key, error.localizedDescription) }
+                if stopping.remove(key) != nil {
+                    stopped(key, title: title)
+                } else {
+                    setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
+                    if let deck { separationFailed(deck, key, error.localizedDescription) }
+                }
             }
+            localCurrent = nil
             localBusy = false
             runLocalQueue()
         }
     }
 
-    func cancelLocal() { local.cancel() }
+    /// Stops a song's separation: out of the queue if it is waiting, cancelled if it runs
+    /// (here or on the Mac). A deck playing its original keeps playing.
+    func stopSeparation(key: String) {
+        let title = jobs.first { $0.id == key }?.title ?? ""
+        if let i = localQueue.firstIndex(where: { $0.1 == key }) {
+            localQueue.remove(at: i)
+            stopped(key, title: title)
+        } else if localCurrent == key {
+            stopping.insert(key)
+            local.cancel()
+        } else if let t = macTasks.removeValue(forKey: key) {
+            t.cancel()
+            if let id = macJobIds.removeValue(forKey: key) { Task { try? await mac.cancelJob(id: id) } }
+            stopped(key, title: title)
+        }
+    }
+
+    func stopSeparation(deck: Int) {
+        if let key = decks[deck].key { stopSeparation(key: key) }
+    }
+
+    /// Stops everything: the running song, the queue and the Mac jobs started from here.
+    func stopAllSeparations() {
+        for key in localQueue.map(\.1) + Array(macTasks.keys) { stopSeparation(key: key) }
+        if let k = localCurrent { stopSeparation(key: k) }
+    }
+
+    private func stopped(_ key: String, title: String) {
+        setJob(MacJob(id: key, title: title, stage: "已停止", progress: 0, done: true))
+        for d in 0..<2 where decks[d].key == key {
+            if decks[d].mixOnly { decks[d].sepError = nil }
+            else if case .loading = decks[d].status { sdj_set_playing(h, Int32(d), false); decks[d] = DeckState() }
+        }
+    }
+
+    /// Stops a song in the Mac's queue (or the one it is separating).
+    func stopMacSong(_ s: MacSong) {
+        Task {
+            try? await mac.cancelJob(id: s.id)
+            refreshMacSongs()
+        }
+    }
 
     private func separateOnMac(file: URL, key: String, title: String, deck: Int?) {
         setJob(MacJob(id: key, title: title, stage: "準備上傳", progress: 0))
@@ -222,9 +274,13 @@ final class DJModel: ObservableObject {
             sdj_set_playing(h, Int32(deck), false)
             decks[deck] = DeckState(status: .loading, key: key, title: title)
         }
-        Task {
+        macTasks[key]?.cancel()
+        macTasks[key] = Task {
+            defer { if !Task.isCancelled { macTasks[key] = nil; macJobIds[key] = nil } }
             do {
-                let macId = try await mac.separate(file: file, title: title, outDir: store.dir(key)) { stage, p in
+                let macId = try await mac.separate(file: file, title: title, outDir: store.dir(key),
+                                                   onJobId: { self.macJobIds[key] = $0 }) { stage, p in
+                    guard self.macTasks[key] != nil else { return }  // stopped
                     self.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
                 }
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
@@ -236,8 +292,9 @@ final class DJModel: ObservableObject {
                 if let deck { stemsArrived(deck, song) }
                 pollMacLyrics(key: key, macId: macId)
             } catch {
+                if Task.isCancelled { return }  // stopped: stopSeparation already tidied up
                 setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
-                if let deck, decks[deck].key == key { decks[deck].status = .error(error.localizedDescription) }
+                if let deck, decks[deck].key == key { separationFailed(deck, key, error.localizedDescription) }
             }
         }
     }
@@ -371,7 +428,8 @@ final class DJModel: ObservableObject {
     /// Where the file picker's result goes. One picker for the whole app:
     /// SwiftUI only presents one .fileImporter per window (a second one, e.g. in
     /// another tab, silently does nothing).
-    enum ImportTarget: Equatable { case deck(Int), library }
+    /// `separate`: split after loading (false = just play the original; 「分軌」 later).
+    enum ImportTarget: Equatable { case deck(Int, separate: Bool), library }
     /// Kept apart from `showPicker`: SwiftUI may clear isPresented before it
     /// calls the completion handler.
     private(set) var importing: ImportTarget?
@@ -386,7 +444,7 @@ final class DJModel: ObservableObject {
         guard let target = importing else { return }
         importing = nil
         switch target {
-        case .deck(let d): if let u = urls.first { importFile(u, toDeck: d) }
+        case .deck(let d, let sep): if let u = urls.first { importFile(u, toDeck: d, separate: sep) }
         case .library: for u in urls { importFile(u, toDeck: nil) }
         }
     }

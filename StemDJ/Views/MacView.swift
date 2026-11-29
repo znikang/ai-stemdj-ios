@@ -114,6 +114,8 @@ private struct MacLibrarySection: View {
                         Button("下載") { dj.downloadFromMac(s) }.buttonStyle(.borderedProminent).disabled(!mac.pairedOnline)
                     } else if s.status == "failed" {
                         Button("重分") { dj.requestMacSeparate(s) }.buttonStyle(.bordered).disabled(!mac.pairedOnline)
+                    } else if s.status == "queued" || s.status == "separating" {
+                        Button("停止") { dj.stopMacSong(s) }.buttonStyle(.bordered).disabled(!mac.pairedOnline)
                     }
                 }
                 .frame(minHeight: 44)

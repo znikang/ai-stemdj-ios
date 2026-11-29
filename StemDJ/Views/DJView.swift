@@ -10,8 +10,8 @@ struct DJView: View {
             LyricsStrip()
             ScrollView {
                 VStack(spacing: 10) {
-                    DeckCard(deck: 0, onImport: { dj.pick(.deck(0)) })
-                    DeckCard(deck: 1, onImport: { dj.pick(.deck(1)) })
+                    DeckCard(deck: 0, onImport: { dj.pick(.deck(0, separate: $0)) })
+                    DeckCard(deck: 1, onImport: { dj.pick(.deck(1, separate: $0)) })
                 }
                 .padding(.horizontal, 12)
             }
@@ -81,7 +81,8 @@ func karaokeText(_ pieces: [(String, Double)], rest: Color, sung: Color) -> Text
 struct DeckCard: View {
     @EnvironmentObject var dj: DJModel
     let deck: Int
-    let onImport: () -> Void
+    /// true = separate after loading, false = just play the original.
+    let onImport: (Bool) -> Void
     @State private var range: Float = 0.08
 
     var body: some View {
@@ -95,7 +96,15 @@ struct DeckCard: View {
                 if d.status == .ready {
                     Text("-" + fmt(d.duration - d.position)).font(.title3.monospacedDigit())
                 }
-                Button("匯入", action: onImport).buttonStyle(.bordered).frame(minHeight: 44)
+                Menu {
+                    Button { onImport(false) } label: { Label("只播原曲（不分軌）", systemImage: "play") }
+                    Button { onImport(true) } label: {
+                        Label(dj.useMac ? "匯入並分軌（Mac 6 軌）" : "匯入並分軌（iPhone 4 軌）", systemImage: "square.stack.3d.up")
+                    }
+                } label: {
+                    Text("匯入")
+                }
+                .buttonStyle(.bordered).frame(minHeight: 44)
             }
             switch d.status {
             case .empty:
@@ -103,7 +112,10 @@ struct DeckCard: View {
                     .font(.callout).foregroundStyle(Theme.dim)
             case .loading:
                 if let j = dj.jobs.first(where: { $0.id == d.key }), !j.done {
-                    ProgressView(value: j.progress) { Text("\(j.stage) \(Int(j.progress * 100))%").font(.caption) }
+                    HStack {
+                        ProgressView(value: j.progress) { Text("\(j.stage) \(Int(j.progress * 100))%").font(.caption) }
+                        Button("停止") { dj.stopSeparation(deck: deck) }.buttonStyle(.bordered)
+                    }
                 } else {
                     ProgressView("載入分軌…").font(.caption)
                 }
@@ -197,6 +209,8 @@ struct MixOnlyBar: View {
                     .buttonStyle(.borderedProminent).tint(Theme.deck[deck]).foregroundStyle(Theme.ink)
             } else if job == nil {
                 Button("分軌") { dj.separateDeck(deck) }.buttonStyle(.bordered)
+            } else {
+                Button("停止") { dj.stopSeparation(deck: deck) }.buttonStyle(.bordered)
             }
         }
         .padding(10)

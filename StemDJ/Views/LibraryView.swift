@@ -24,12 +24,21 @@ struct LibraryView: View {
                 }
                 let running = dj.jobs.filter { !$0.done && $0.error == nil }
                 if !running.isEmpty {
-                    Section("分軌中") {
+                    Section {
                         ForEach(running) { j in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(j.title).lineLimit(1)
-                                ProgressView(value: j.progress) { Text("\(j.stage) \(Int(j.progress * 100))%").font(.caption) }
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(j.title).lineLimit(1)
+                                    ProgressView(value: j.progress) { Text("\(j.stage) \(Int(j.progress * 100))%").font(.caption) }
+                                }
+                                Button("停止") { dj.stopSeparation(key: j.id) }.buttonStyle(.bordered)
                             }
+                        }
+                    } header: {
+                        HStack {
+                            Text("分軌中")
+                            Spacer()
+                            if running.count > 1 { Button("全部停止") { dj.stopAllSeparations() }.font(.caption) }
                         }
                     }
                 }
