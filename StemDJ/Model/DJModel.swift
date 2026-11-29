@@ -207,8 +207,8 @@ final class DJModel: ObservableObject {
         }
         Task {
             do {
-                let macId = try await mac.separate(file: file, title: title, outDir: store.dir(key)) { [weak self] stage, p in
-                    self?.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
+                let macId = try await mac.separate(file: file, title: title, outDir: store.dir(key)) { stage, p in
+                    self.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
                 }
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
                 var song = Song(key: key, title: title, engine: "mac")
@@ -249,10 +249,11 @@ final class DJModel: ObservableObject {
             } catch {
                 err = error.localizedDescription
             }
-            let beats = err == nil ? store.beats(key, source: mix) : nil
+            let loadError = err  // immutable copy for the main actor
+            let beats = loadError == nil ? store.beats(key, source: mix) : nil
             await MainActor.run { [weak self] in
                 guard let self, self.decks[deck].key == key else { return }
-                if let err { self.decks[deck].status = .error(err); return }
+                if let loadError { self.decks[deck].status = .error(loadError); return }
                 for st in 0..<6 {
                     sdj_set_stem_mute(handle, d, Int32(st), false)
                     sdj_set_stem_solo(handle, d, Int32(st), false)
@@ -327,8 +328,8 @@ final class DJModel: ObservableObject {
         setJob(MacJob(id: key, title: s.title, stage: "準備下載", progress: 0))
         Task {
             do {
-                try await mac.download(id: s.id, outDir: store.dir(key)) { [weak self] stage, p in
-                    self?.setJob(MacJob(id: key, title: s.title, stage: stage, progress: p))
+                try await mac.download(id: s.id, outDir: store.dir(key)) { stage, p in
+                    self.setJob(MacJob(id: key, title: s.title, stage: stage, progress: p))
                 }
                 var song = Song(key: key, title: s.title, engine: "mac")
                 song.bpm = s.bpm
