@@ -53,7 +53,7 @@ def settings(d, indent):
 # ---- collect files
 groups = {}  # rel dir -> (children dirs, files)
 for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, SRC)):
-    dirnames.sort()
+    dirnames[:] = sorted(d for d in dirnames if not d.endswith(".xcassets"))
     rel = os.path.relpath(dirpath, ROOT)
     files = sorted(f for f in filenames if os.path.splitext(f)[1] in FILE_TYPES)
     groups[rel] = ([os.path.join(rel, d) for d in dirnames], [os.path.join(rel, f) for f in files])
@@ -68,6 +68,8 @@ for rel, (subdirs, files) in sorted(groups.items()):
         if ext in COMPILED and not f.endswith("Info.plist"):
             sources.append(f)
     children = [oid("group", d) for d in subdirs] + [oid("ref", f) for f in files]
+    if rel == SRC and os.path.isdir(os.path.join(ROOT, SRC, "Assets.xcassets")):
+        children.append(oid("ref", f"{SRC}/Assets.xcassets"))
     kids = "".join(f"\t\t\t\t{c},\n" for c in children)
     objs.append(f"\t\t{oid('group', rel)} = {{isa = PBXGroup; children = (\n{kids}\t\t\t); "
                 f"path = {q(os.path.basename(rel))}; sourceTree = \"<group>\"; }};\n")
@@ -75,6 +77,13 @@ for rel, (subdirs, files) in sorted(groups.items()):
 for f in sources:
     objs.append(f"\t\t{oid('build', f)} /* {os.path.basename(f)} in Sources */ = {{isa = PBXBuildFile; "
                 f"fileRef = {oid('ref', f)}; }};\n")
+
+# Asset catalog (app icon) as one resource.
+ASSETS = f"{SRC}/Assets.xcassets"
+AS_REF, AS_BUILD = oid("ref", ASSETS), oid("build", ASSETS)
+objs.append(f"\t\t{AS_REF} /* Assets.xcassets */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; "
+            f"path = Assets.xcassets; sourceTree = \"<group>\"; }};\n")
+objs.append(f"\t\t{AS_BUILD} /* Assets.xcassets in Resources */ = {{isa = PBXBuildFile; fileRef = {AS_REF}; }};\n")
 
 # ONNX Runtime (scripts/fetch_vendor.sh puts it in Vendor/, not in git).
 ORT_REF, ORT_BUILD, FW_GROUP = oid("ref", "Vendor/onnxruntime.xcframework"), oid("build", "ort"), oid("group", "Frameworks")
@@ -104,7 +113,7 @@ objs.append(f"\t\t{SRC_PHASE} = {{isa = PBXSourcesBuildPhase; buildActionMask = 
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
 objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{ORT_BUILD},\n\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
-objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t); "
+objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{AS_BUILD},\n\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
 
 objs.append(f"\t\t{TARGET} /* {NAME} */ = {{isa = PBXNativeTarget; buildConfigurationList = {T_LIST}; "
@@ -141,6 +150,7 @@ proj_cfg = {
                 "SWIFT_COMPILATION_MODE": "wholemodule", "SWIFT_OPTIMIZATION_LEVEL": "-O", "VALIDATE_PRODUCT": "YES"},
 }
 target_cfg = {
+    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "CODE_SIGN_STYLE": "Automatic",
     # Increased Memory Limit (separation). If signing with your Apple ID refuses
     # it, build with STEMDJ_NO_ENTITLEMENTS=1 (build_local.sh) or clear this.
