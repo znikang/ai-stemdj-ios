@@ -13,80 +13,68 @@ struct SongLyrics: Codable, Equatable {
     var lines: [LyricLine]
     /// User shift, ms (+ = later).
     var offsetMs: Int? = nil
+    /// "This line starts now" marks: [line index, ms in this recording]. Between
+    /// marks the timing is stretched linearly (live / edited versions).
+    var anchors: [[Int]]? = nil
+    /// Where it came from: "mac" (Mac's Whisper) or "iphone" (this phone's).
+    var aligner: String? = nil
 
     var sourceLabel: String {
+        let who = aligner == "iphone" ? "iPhone" : "Mac"
         switch source {
-        case "aligned": return "Mac 對齊"
-        case "whisper": return "Mac 聽寫"
-        default: return "LRCLIB"
+        case "aligned": return "\(who) 對齊（逐字）"
+        case "whisper": return "\(who) 聽寫"
+        default: return "LRCLIB（逐行）"
         }
+    }
+
+    var hasWords: Bool { lines.contains { !$0.words.isEmpty } }
+
+    /// Original time (ms) -> time in this recording (marks + offset).
+    func warp(_ t: Int) -> Int {
+        var r = t
+        let pts = (anchors ?? []).compactMap { a -> (Int, Int)? in
+            guard a.count == 2, lines.indices.contains(a[0]) else { return nil }
+            return (lines[a[0]].t, a[1])
+        }.sorted { $0.0 < $1.0 }
+        if let first = pts.first, let last = pts.last {
+            if t <= first.0 { r = t + (first.1 - first.0) }
+            else if t >= last.0 { r = t + (last.1 - last.0) }
+            else if let k = pts.lastIndex(where: { $0.0 <= t }), k + 1 < pts.count {
+                let (o0, n0) = pts[k], (o1, n1) = pts[k + 1]
+                r = o1 == o0 ? n0 : n0 + (t - o0) * (n1 - n0) / (o1 - o0)
+            }
+        }
+        return r + (offsetMs ?? 0)
+    }
+
+    func time(of i: Int) -> Int { warp(lines[i].t) }
+
+    /// Words of line `i` with times in this recording.
+    func words(of i: Int) -> [LyricWord] {
+        lines[i].words.map { LyricWord(t: warp($0.t), d: $0.d, w: $0.w) }
     }
 
     /// Index of the line sung at `ms` (track time), -1 before the first.
     func lineAt(_ ms: Int) -> Int {
-        let t = ms - (offsetMs ?? 0)
         var lo = 0, hi = lines.count - 1, ans = -1
         while lo <= hi {
             let mid = (lo + hi) / 2
-            if lines[mid].t <= t { ans = mid; lo = mid + 1 } else { hi = mid - 1 }
+            if time(of: mid) <= ms { ans = mid; lo = mid + 1 } else { hi = mid - 1 }
         }
         return ans
     }
-}
 
-/// https://lrclib.net: open lyrics database with time-synced LRC, no key.
-enum LrcLib {
-    static let ua = "StemDJ-iOS (https://github.com/znikang/ai-stemdj-ios)"
-
-    /// "Artist - Title" (file name) -> line-timed lyrics, or nil.
-    static func find(fileTitle: String, duration: Double) async -> SongLyrics? {
-        let parts = fileTitle.components(separatedBy: " - ")
-        let artist = parts.count >= 2 ? parts[0].trimmingCharacters(in: .whitespaces) : ""
-        var title = parts.count >= 2 ? parts.dropFirst().joined(separator: " - ") : fileTitle
-        title = title.replacingOccurrences(of: #"\s*[(\[【][^)\]】]*(official|mv|lyric|audio|video|官方|歌詞)[^)\]】]*[)\]】]"#,
-                                           with: "", options: [.regularExpression, .caseInsensitive])
-            .trimmingCharacters(in: .whitespaces)
-        var items = [URLQueryItem(name: "track_name", value: title)]
-        if !artist.isEmpty { items.append(URLQueryItem(name: "artist_name", value: artist)) }
-        guard let hits = await search(items) else { return nil }
-        let ranked = hits.filter { ($0["syncedLyrics"] as? String)?.isEmpty == false }
-            .sorted { abs(($0["duration"] as? Double ?? 0) - duration) < abs(($1["duration"] as? Double ?? 0) - duration) }
-        guard let h = ranked.first, let lrc = h["syncedLyrics"] as? String else { return nil }
-        let lines = parseLRC(lrc).map { LyricLine(t: $0.0, text: $0.1) }
-        guard !lines.isEmpty else { return nil }
-        return SongLyrics(source: "lrclib", trackName: h["trackName"] as? String ?? title,
-                          artistName: h["artistName"] as? String ?? artist, lines: lines)
-    }
-
-    private static func search(_ items: [URLQueryItem]) async -> [[String: Any]]? {
-        var c = URLComponents(string: "https://lrclib.net/api/search")!
-        c.queryItems = items
-        var req = URLRequest(url: c.url!, timeoutInterval: 15)
-        req.setValue(ua, forHTTPHeaderField: "User-Agent")
-        guard let r = try? await URLSession.shared.data(for: req),
-              (r.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? JSONSerialization.jsonObject(with: r.0) as? [[String: Any]]
-    }
-
-    static func parseLRC(_ lrc: String) -> [(Int, String)] {
-        let tag = try! NSRegularExpression(pattern: #"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]"#)
-        var out: [(Int, String)] = []
-        for line in lrc.components(separatedBy: .newlines) {
-            let ns = line as NSString
-            let ms = tag.matches(in: line, range: NSRange(location: 0, length: ns.length))
-            guard let last = ms.last else { continue }
-            let text = ns.substring(from: last.range.location + last.range.length).trimmingCharacters(in: .whitespaces)
-            for m in ms {
-                let mi = Int(ns.substring(with: m.range(at: 1))) ?? 0
-                let s = Int(ns.substring(with: m.range(at: 2))) ?? 0
-                var frac = 0
-                if m.range(at: 3).location != NSNotFound {
-                    let f = ns.substring(with: m.range(at: 3))
-                    frac = f.count == 1 ? (Int(f) ?? 0) * 100 : f.count == 2 ? (Int(f) ?? 0) * 10 : Int(f.prefix(3)) ?? 0
-                }
-                out.append((mi * 60_000 + s * 1000 + frac, text))
-            }
+    /// Marks line `index` as starting at `ms`; drops marks now out of order.
+    func withAnchor(_ index: Int, at ms: Int) -> SongLyrics {
+        var l = self
+        let at = ms - (offsetMs ?? 0)
+        let kept = (anchors ?? []).filter { a in
+            guard a.count == 2, a[0] != index else { return false }
+            return a[0] < index ? a[1] < at : a[1] > at
         }
-        return out.sorted { $0.0 < $1.0 }
+        l.anchors = (kept + [[index, at]]).sorted { $0[0] < $1[0] }
+        return l
     }
 }
+

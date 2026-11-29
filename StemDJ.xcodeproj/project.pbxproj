@@ -13,6 +13,7 @@
 				6DC4F2535BDDDE0D3F9DE518,
 				6BCBA45CE2EA2ED73DE7E242,
 				BA3A6007ECD60CB9ACEF47EB,
+				73847B70FEF3A5814BE62E17,
 				127D1EB81FB5FF8CFCB71355,
 				33C32FFD8CD93B36D59E09BC,
 				322CCBE96AAF5AB9A87B4D1F,
@@ -94,6 +95,12 @@
 				55519E2DA9BD0D06E22FB78F,
 				D77561C64D5D93DEDF251903,
 			); path = "signalsmith-linear"; sourceTree = "<group>"; };
+		73FEA68053A49D5BADA10832 /* LyricsCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsCore.swift; sourceTree = "<group>"; };
+		A035D0228B9F95C5CEE3CAE5 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
+		73847B70FEF3A5814BE62E17 = {isa = PBXGroup; children = (
+				73FEA68053A49D5BADA10832,
+				A035D0228B9F95C5CEE3CAE5,
+			); path = Lyrics; sourceTree = "<group>"; };
 		82094916664A673393532CB3 /* MacClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacClient.swift; sourceTree = "<group>"; };
 		127D1EB81FB5FF8CFCB71355 = {isa = PBXGroup; children = (
 				82094916664A673393532CB3,
@@ -111,6 +118,7 @@
 		96BC4218AE3A6AF89796F69B /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		3EA423269BA99670AC27F41B /* DJView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DJView.swift; sourceTree = "<group>"; };
 		0555A1E3F9B703A1BA75D1DA /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		B99CC8562FE0538D43DB2C20 /* LyricsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsSheet.swift; sourceTree = "<group>"; };
 		4C2A6EA457EB8993FF951961 /* MacView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacView.swift; sourceTree = "<group>"; };
 		CD9E524FC1D88BA79679466E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		3E0CC496DD98907DC551D86D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -118,6 +126,7 @@
 				96BC4218AE3A6AF89796F69B,
 				3EA423269BA99670AC27F41B,
 				0555A1E3F9B703A1BA75D1DA,
+				B99CC8562FE0538D43DB2C20,
 				4C2A6EA457EB8993FF951961,
 				CD9E524FC1D88BA79679466E,
 				3E0CC496DD98907DC551D86D,
@@ -134,6 +143,8 @@
 		53612486404049387889134A /* dsp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2025443B2C5EB5E561621840; };
 		8B4789786207FA8714CCECEC /* model_apply.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CF72B96E56516A746BB7CAEC; };
 		752D60431BD81707BD58B4C8 /* model_inference.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A725FA1D0C7971DE97BCF5E; };
+		50436E9E02D84796750EF5C0 /* LyricsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73FEA68053A49D5BADA10832; };
+		23593317C20E06210DFECFAA /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A035D0228B9F95C5CEE3CAE5; };
 		14B46C97A295E44CDCEE92E1 /* MacClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82094916664A673393532CB3; };
 		5FEE63D20BAB14452E5F594C /* DJModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC538B18F7B3E528A79D087; };
 		C3E659AAD4C1F31734A87134 /* LocalSeparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69C554596F4C13CC8423E35; };
@@ -142,6 +153,7 @@
 		EA489D60B6932FCD87E02259 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BC4218AE3A6AF89796F69B; };
 		EA365E6C17677AFC43B51FA9 /* DJView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EA423269BA99670AC27F41B; };
 		CC369D4A57279C931588696A /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0555A1E3F9B703A1BA75D1DA; };
+		7C9E879A6F74391AA11AEB9F /* LyricsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99CC8562FE0538D43DB2C20; };
 		1E6A036724DD3F00F26098D1 /* MacView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2A6EA457EB8993FF951961; };
 		6E399FE50A18DC6A31DBF908 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9E524FC1D88BA79679466E; };
 		312879BAA8A500B3AA37D77D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0CC496DD98907DC551D86D; };
@@ -152,6 +164,9 @@
 		5A559843A90E30B141C300FB = {isa = PBXGroup; children = (
 				814BAFFC784DCE09F9CA0D01,
 			); name = Frameworks; sourceTree = "<group>"; };
+		172ABA3F0ABF4E05FCCC22CC /* XCRemoteSwiftPackageReference "WhisperKit" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/argmaxinc/WhisperKit"; requirement = {kind = upToNextMajorVersion; minimumVersion = 1.1.1; }; };
+		72B5A534A6B6F5BD64D121AF /* WhisperKit */ = {isa = XCSwiftPackageProductDependency; package = 172ABA3F0ABF4E05FCCC22CC; productName = WhisperKit; };
+		829CD0B3D5EC5E1E7FF120EB /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = 72B5A534A6B6F5BD64D121AF; };
 		F5BF48AA40CAD7891EB709FC /* StemDJ.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StemDJ.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8C4FDD7B635240BD562EBB49 = {isa = PBXGroup; children = (
 				EB4889DFE1520432899D10A8,
@@ -174,6 +189,8 @@
 				53612486404049387889134A,
 				8B4789786207FA8714CCECEC,
 				752D60431BD81707BD58B4C8,
+				50436E9E02D84796750EF5C0,
+				23593317C20E06210DFECFAA,
 				14B46C97A295E44CDCEE92E1,
 				5FEE63D20BAB14452E5F594C,
 				C3E659AAD4C1F31734A87134,
@@ -182,12 +199,14 @@
 				EA489D60B6932FCD87E02259,
 				EA365E6C17677AFC43B51FA9,
 				CC369D4A57279C931588696A,
+				7C9E879A6F74391AA11AEB9F,
 				1E6A036724DD3F00F26098D1,
 				6E399FE50A18DC6A31DBF908,
 				312879BAA8A500B3AA37D77D,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		09A82846EB709A06A7813A7E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
 				763A7C874F7EC15B824C7A5A,
+				829CD0B3D5EC5E1E7FF120EB,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		B38B8EFCFFAEB0E290034F10 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				6DD28044AD0341C665B280E2,
@@ -203,12 +222,16 @@
 				49C11BA815E610530ABB6BAC,
 			); buildRules = (
 			); dependencies = (
-			); name = StemDJ; productName = StemDJ; productReference = F5BF48AA40CAD7891EB709FC; productType = "com.apple.product-type.application"; };
+			); name = StemDJ; packageProductDependencies = (
+				72B5A534A6B6F5BD64D121AF,
+			); productName = StemDJ; productReference = F5BF48AA40CAD7891EB709FC; productType = "com.apple.product-type.application"; };
 		46F86FAA6BBF9AC94A7E4595 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500; TargetAttributes = {42AEFBAE01D2DFD981F7DA7D = {CreatedOnToolsVersion = 15.0; }; }; }; buildConfigurationList = 3C279D365CC8AEBC74749558; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (
 				en,
 				Base,
 				"zh-Hant",
-			); mainGroup = 8C4FDD7B635240BD562EBB49; productRefGroup = B23D89B2D2DF3745A003AEB1; projectDirPath = ""; projectRoot = ""; targets = (
+			); mainGroup = 8C4FDD7B635240BD562EBB49; packageReferences = (
+				172ABA3F0ABF4E05FCCC22CC,
+			); productRefGroup = B23D89B2D2DF3745A003AEB1; projectDirPath = ""; projectRoot = ""; targets = (
 				42AEFBAE01D2DFD981F7DA7D,
 			); };
 		80DB6ACE13380ADC3D86D6C5 /* Debug */ = {

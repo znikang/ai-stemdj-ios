@@ -24,6 +24,7 @@ struct DJView: View {
 /// Lyrics of the deck you hear, the sung part of the line coloured word by word.
 struct LyricsStrip: View {
     @EnvironmentObject var dj: DJModel
+    @State private var sheetDeck: Int?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -34,7 +35,8 @@ struct LyricsStrip: View {
                     let ms = Int(s.position * 1000)
                     let i = l.lineAt(ms)
                     VStack(alignment: .leading, spacing: 2) {
-                        karaoke(i >= 0 ? l.lines[i] : nil, ms: ms - (l.offsetMs ?? 0), accent: Theme.deck[d])
+                        karaoke(i >= 0 ? LyricLine(t: l.time(of: i), text: l.lines[i].text, words: l.words(of: i)) : nil,
+                                ms: ms, accent: Theme.deck[d])
                             .font(.headline).lineLimit(2)
                         if i + 1 < l.lines.count {
                             Text(l.lines[i + 1].text).font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
@@ -50,6 +52,11 @@ struct LyricsStrip: View {
         }
         .frame(minHeight: 48)
         .padding(.horizontal, 16)
+        .contentShape(Rectangle())
+        .onTapGesture { if let d = dj.onAirDeck { sheetDeck = d } }
+        .sheet(isPresented: Binding(get: { sheetDeck != nil }, set: { if !$0 { sheetDeck = nil } })) {
+            if let d = sheetDeck { LyricsSheet(deck: d).environmentObject(dj) }
+        }
     }
 
     private func karaoke(_ line: LyricLine?, ms: Int, accent: Color) -> Text {

@@ -86,9 +86,14 @@ final class LocalSeparator: @unchecked Sendable {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
         // Poll the C++ progress while it runs.
-        var running = true
+        final class Flag: @unchecked Sendable {
+            private let lock = NSLock()
+            private var v = true
+            var value: Bool { get { lock.lock(); defer { lock.unlock() }; return v } set { lock.lock(); v = newValue; lock.unlock() } }
+        }
+        let running = Flag()
         let poller = Thread {
-            while running {
+            while running.value {
                 onProgress("iPhone 分軌中", 0.03 + 0.97 * Double(sdj_separator_progress(s)))
                 Thread.sleep(forTimeInterval: 0.25)
             }
@@ -99,9 +104,17 @@ final class LocalSeparator: @unchecked Sendable {
                 sdj_separate(s, l.baseAddress, r.baseAddress, Int64(l.count), outDir.path)
             }
         }
-        running = false
+        running.value = false
         if let err { throw SepError.message(String(cString: err)) }
         onProgress("完成", 1)
+    }
+
+    /// Frees the model (~1–2 GB) when no song is waiting, e.g. before Whisper runs.
+    func unload() {
+        lock.lock()
+        defer { lock.unlock() }
+        if let s = sep { sdj_separator_free(s) }
+        sep = nil
     }
 
     func cancel() {

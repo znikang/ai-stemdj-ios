@@ -93,6 +93,17 @@ objs.append(f"\t\t{ORT_BUILD} /* onnxruntime.xcframework in Frameworks */ = {{is
 objs.append(f"\t\t{FW_GROUP} = {{isa = PBXGroup; children = (\n\t\t\t\t{ORT_REF},\n\t\t\t); name = Frameworks; "
             f"sourceTree = \"<group>\"; }};\n")
 
+# Swift packages: WhisperKit (MIT) for word-timed lyrics on the iPhone.
+PACKAGES = [("WhisperKit", "https://github.com/argmaxinc/WhisperKit", "1.1.1")]
+pkg_refs, pkg_deps, pkg_builds = [], [], []
+for name, url, ver in PACKAGES:
+    ref, dep, bld = oid("pkg", name), oid("pkgdep", name), oid("pkgbuild", name)
+    pkg_refs.append(ref); pkg_deps.append(dep); pkg_builds.append(bld)
+    objs.append(f"\t\t{ref} /* XCRemoteSwiftPackageReference \"{name}\" */ = {{isa = XCRemoteSwiftPackageReference; "
+                f"repositoryURL = \"{url}\"; requirement = {{kind = upToNextMajorVersion; minimumVersion = {ver}; }}; }};\n")
+    objs.append(f"\t\t{dep} /* {name} */ = {{isa = XCSwiftPackageProductDependency; package = {ref}; productName = {name}; }};\n")
+    objs.append(f"\t\t{bld} /* {name} in Frameworks */ = {{isa = PBXBuildFile; productRef = {dep}; }};\n")
+
 PRODUCT = oid("product")
 MAIN = oid("main-group")
 PRODUCTS = oid("products-group")
@@ -112,7 +123,8 @@ objs.append(f"\t\t{PRODUCTS} = {{isa = PBXGroup; children = (\n\t\t\t\t{PRODUCT}
 src_files = "".join(f"\t\t\t\t{oid('build', f)},\n" for f in sources)
 objs.append(f"\t\t{SRC_PHASE} = {{isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (\n{src_files}\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
-objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{ORT_BUILD},\n\t\t\t); "
+fw_files = "".join(f"\t\t\t\t{b},\n" for b in [ORT_BUILD] + pkg_builds)
+objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (\n{fw_files}\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
 objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{AS_BUILD},\n\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
@@ -131,14 +143,16 @@ objs.append(f"\t\t{VER_PHASE} /* Build number */ = {{isa = PBXShellScriptBuildPh
 
 objs.append(f"\t\t{TARGET} /* {NAME} */ = {{isa = PBXNativeTarget; buildConfigurationList = {T_LIST}; "
             f"buildPhases = (\n\t\t\t\t{SRC_PHASE},\n\t\t\t\t{FW_PHASE},\n\t\t\t\t{RES_PHASE},\n\t\t\t\t{VER_PHASE},\n\t\t\t); buildRules = (\n\t\t\t); "
-            f"dependencies = (\n\t\t\t); name = {NAME}; productName = {NAME}; productReference = {PRODUCT}; "
+            f"dependencies = (\n\t\t\t); name = {NAME}; packageProductDependencies = (\n" + "".join(f"\t\t\t\t{d},\n" for d in pkg_deps) + "\t\t\t); "
+            f"productName = {NAME}; productReference = {PRODUCT}; "
             f"productType = \"com.apple.product-type.application\"; }};\n")
 
 objs.append(f"\t\t{PROJECT} = {{isa = PBXProject; attributes = {{BuildIndependentTargetsInParallel = 1; "
             f"LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500; TargetAttributes = {{{TARGET} = {{CreatedOnToolsVersion = 15.0; }}; }}; }}; "
             f"buildConfigurationList = {P_LIST}; compatibilityVersion = \"Xcode 14.0\"; developmentRegion = en; "
             f"hasScannedForEncodings = 0; knownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t\t\"zh-Hant\",\n\t\t\t); "
-            f"mainGroup = {MAIN}; productRefGroup = {PRODUCTS}; projectDirPath = \"\"; projectRoot = \"\"; "
+            f"mainGroup = {MAIN}; packageReferences = (\n" + "".join(f"\t\t\t\t{r},\n" for r in pkg_refs) + "\t\t\t); "
+            f"productRefGroup = {PRODUCTS}; projectDirPath = \"\"; projectRoot = \"\"; "
             f"targets = (\n\t\t\t\t{TARGET},\n\t\t\t); }};\n")
 
 common = {

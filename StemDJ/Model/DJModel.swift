@@ -54,6 +54,11 @@ final class DJModel: ObservableObject {
     let store = SongStore()
     let mac = MacClient()
     let local = LocalSeparator()
+    let lyricsService = LyricsService()
+    /// After separating on the iPhone, time the lyrics to the vocals (Whisper).
+    @Published var autoLyrics: Bool = UserDefaults.standard.object(forKey: "autoLyrics") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoLyrics, forKey: "autoLyrics") }
+    }
     /// Where new songs are separated: Mac (6 stems) or this iPhone (4 stems).
     @Published var useMac: Bool = UserDefaults.standard.object(forKey: "useMac") as? Bool ?? false {
         didSet { UserDefaults.standard.set(useMac, forKey: "useMac") }
@@ -189,6 +194,11 @@ final class DJModel: ObservableObject {
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
                 let song = Song(key: key, title: title, engine: "iphone")
                 store.save(song)
+                if localQueue.isEmpty {
+                    // Give the memory back before Whisper (iOS limits each app).
+                    await Task.detached { sep.unload() }.value
+                }
+                if autoLyrics { timeLyrics(key: key, title: title) }
                 let secs = Int(Date().timeIntervalSince(t0))
                 setJob(MacJob(id: key, title: title, stage: "完成（\(secs / 60):\(String(format: "%02d", secs % 60))），已加入曲庫", progress: 1, done: true))
                 refreshLibrary()
@@ -528,6 +538,101 @@ final class DJModel: ObservableObject {
                 decks[deck].lyricsStatus = "找不到歌詞"
             }
         }
+    }
+
+    // MARK: - lyrics on the iPhone (Whisper) and by hand
+
+    @Published private(set) var lyricsBusy = Set<String>()
+
+    func vocalsOrMix(_ key: String) -> URL? {
+        let v = store.dir(key).appendingPathComponent("vocals.wav")
+        if FileManager.default.fileExists(atPath: v.path) { return v }
+        let m = store.mixURL(key)
+        return FileManager.default.fileExists(atPath: m.path) ? m : nil
+    }
+
+    private func setLyricsStatus(_ key: String, _ s: String) {
+        for d in 0..<2 where decks[d].key == key { decks[d].lyricsStatus = s }
+    }
+
+    func saveLyrics(_ key: String, _ l: SongLyrics) {
+        try? JSONEncoder().encode(l).write(to: store.dir(key).appendingPathComponent("lyrics.json"))
+        for d in 0..<2 where decks[d].key == key {
+            decks[d].lyrics = l
+            decks[d].lyricsStatus = ""
+        }
+    }
+
+    /// Word timing from this recording: aligns the current lyrics (or finds some)
+    /// with Whisper on the vocals stem (the mix if not separated yet).
+    func timeLyrics(key: String, title: String) {
+        guard !lyricsBusy.contains(key), let audio = vocalsOrMix(key) else { return }
+        lyricsBusy.insert(key)
+        let current = decks.first { $0.key == key }?.lyrics
+            ?? (try? Data(contentsOf: store.dir(key).appendingPathComponent("lyrics.json"))).flatMap { try? JSONDecoder().decode(SongLyrics.self, from: $0) }
+        let service = lyricsService
+        setLyricsStatus(key, "iPhone 對歌詞時間中…")
+        Task {
+            let status: (String) -> Void = { s in Task { @MainActor in self.setLyricsStatus(key, s) } }
+            var result: SongLyrics?
+            if let c = current, c.source == "lrclib" || (c.source != "aligned" && !c.hasWords) {
+                // Keep the lyrics the user has (maybe picked by hand), just time them.
+                result = await Task.detached { await service.align(c, audio: audio, status: status) }.value
+            }
+            if result == nil {
+                result = await Task.detached { await service.makeLyrics(title: title, audio: audio, status: status) }.value
+            }
+            lyricsBusy.remove(key)
+            if let r = result { saveLyrics(key, r) } else { setLyricsStatus(key, current == nil ? "找不到歌詞，人聲也聽不出字" : "") }
+        }
+    }
+
+    func isTimingLyrics(_ key: String?) -> Bool { key.map { lyricsBusy.contains($0) } ?? false }
+
+    func shiftLyrics(_ deck: Int, _ ms: Int) {
+        guard let key = decks[deck].key, var l = decks[deck].lyrics else { return }
+        l.offsetMs = (l.offsetMs ?? 0) + ms
+        saveLyrics(key, l)
+    }
+
+    /// "This line starts now".
+    func anchorLyric(_ deck: Int, _ index: Int) {
+        guard let key = decks[deck].key, let l = decks[deck].lyrics, l.lines.indices.contains(index) else { return }
+        saveLyrics(key, l.withAnchor(index, at: Int(decks[deck].position * 1000)))
+    }
+
+    func clearAnchors(_ deck: Int) {
+        guard let key = decks[deck].key, var l = decks[deck].lyrics else { return }
+        l.anchors = nil
+        l.offsetMs = nil
+        saveLyrics(key, l)
+    }
+
+    func searchLyrics(title: String, artist: String, duration: Double) async -> [LrcHit] {
+        var hits = await LrcLib.search(title: title, artist: artist)
+        if hits.isEmpty, !artist.isEmpty { hits = await LrcLib.search(q: "\(artist) \(title)") }
+        return LrcLib.rank(hits, duration: duration)
+    }
+
+    /// "I only know a line": Genius finds the song, LRCLIB has the lyrics.
+    func searchLyrics(line: String, duration: Double) async -> [LrcHit] {
+        var hits: [LrcHit] = []
+        for (t, a) in await lyricsService.geniusSearch(line).prefix(5) { hits += await LrcLib.search(title: t, artist: a) }
+        var seen = Set<Int>()
+        return LrcLib.rank(hits.filter { seen.insert($0.id).inserted }, duration: duration)
+    }
+
+    /// Picked by hand. With the vocals at hand, also time it word by word.
+    func pickLyrics(_ deck: Int, _ hit: LrcHit) {
+        guard let key = decks[deck].key else { return }
+        if let l = hit.lyrics {
+            saveLyrics(key, l)
+        } else if let plain = hit.plain {
+            let lines = plain.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            saveLyrics(key, SongLyrics(source: "lrclib", trackName: hit.trackName, artistName: hit.artistName,
+                                       lines: lines.map { LyricLine(t: 0, text: $0) }))
+        }
+        if autoLyrics || hit.synced == nil { timeLyrics(key: key, title: decks[deck].title) }
     }
 
     /// Word-timed lyrics from the Mac (Whisper on the vocals) replace LRCLIB's.
