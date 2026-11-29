@@ -24,9 +24,9 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             DJView().tag(0).tabItem { Label("DJ", systemImage: "dial.medium") }
-            LibraryView(onLoaded: { tab = 0 }).tag(1).tabItem { Label("曲庫", systemImage: "music.note.list") }
-            MacView().tag(2).tabItem { Label("Mac", systemImage: "laptopcomputer") }
-            SettingsView().tag(3).tabItem { Label("設定", systemImage: "gearshape") }
+            LibraryView(onLoaded: { tab = 0 }).miniPlayer { tab = 0 }.tag(1).tabItem { Label("曲庫", systemImage: "music.note.list") }
+            MacView().miniPlayer { tab = 0 }.tag(2).tabItem { Label("Mac", systemImage: "laptopcomputer") }
+            SettingsView().miniPlayer { tab = 0 }.tag(3).tabItem { Label("設定", systemImage: "gearshape") }
         }
         .background(Theme.bg)
         .fileImporter(isPresented: $dj.showPicker, allowedContentTypes: [.audio],

@@ -72,6 +72,7 @@ final class DJModel: ObservableObject {
     }
     private var h: OpaquePointer { audio.handle }
     private var timer: Timer?
+    private lazy var nowPlaying = NowPlaying(self)
     private var tick = 0
 
     init() {
@@ -106,6 +107,7 @@ final class DJModel: ObservableObject {
         // playing in the background anyway (audio background mode).
         let anyPlaying = decks.contains { $0.playing }
         if UIApplication.shared.isIdleTimerDisabled != anyPlaying { UIApplication.shared.isIdleTimerDisabled = anyPlaying }
+        if tick % 10 == 0 { nowPlaying.update() }
         if tick % 30 == 0 { sdj_collect_garbage(h) }
     }
 
@@ -456,6 +458,8 @@ final class DJModel: ObservableObject {
     }
 
     func togglePlay(_ deck: Int) { sdj_set_playing(h, Int32(deck), !decks[deck].playing) }
+
+    func setPlaying(_ deck: Int, _ on: Bool) { sdj_set_playing(h, Int32(deck), on) }
 
     /// CDJ-style: paused -> set the cue here; playing -> back to the cue and pause.
     func cue(_ deck: Int) {

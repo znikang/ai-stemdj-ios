@@ -27,8 +27,10 @@
 				3DE2ADE2AC5DE3329B008F53,
 			); path = App; sourceTree = "<group>"; };
 		0BF2E23052C1EC03591360FA /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
+		7ED4D3B72E3286B40BCABC6C /* NowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlaying.swift; sourceTree = "<group>"; };
 		6BCBA45CE2EA2ED73DE7E242 = {isa = PBXGroup; children = (
 				0BF2E23052C1EC03591360FA,
+				7ED4D3B72E3286B40BCABC6C,
 			); path = Audio; sourceTree = "<group>"; };
 		CC41C4DFD5B35B1393D0C043 /* StemDJBridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StemDJBridge.cpp; sourceTree = "<group>"; };
 		3D72DD208975F691E1F5C15E /* StemDJBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StemDJBridge.h; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 		0555A1E3F9B703A1BA75D1DA /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		B99CC8562FE0538D43DB2C20 /* LyricsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsSheet.swift; sourceTree = "<group>"; };
 		4C2A6EA457EB8993FF951961 /* MacView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacView.swift; sourceTree = "<group>"; };
+		F297F0C343F82F9BEC01162A /* MiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayer.swift; sourceTree = "<group>"; };
 		CD9E524FC1D88BA79679466E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		3E0CC496DD98907DC551D86D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		322CCBE96AAF5AB9A87B4D1F = {isa = PBXGroup; children = (
@@ -128,11 +131,13 @@
 				0555A1E3F9B703A1BA75D1DA,
 				B99CC8562FE0538D43DB2C20,
 				4C2A6EA457EB8993FF951961,
+				F297F0C343F82F9BEC01162A,
 				CD9E524FC1D88BA79679466E,
 				3E0CC496DD98907DC551D86D,
 			); path = Views; sourceTree = "<group>"; };
 		A3505D8384842135B64ECC6A /* StemDJApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DE2ADE2AC5DE3329B008F53; };
 		7D20B5EB50DA1EE7640A98AB /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF2E23052C1EC03591360FA; };
+		37B612A2CDFB8536A1CED57E /* NowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED4D3B72E3286B40BCABC6C; };
 		98986631FE41BD3E3FC738A8 /* StemDJBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CC41C4DFD5B35B1393D0C043; };
 		255F1AF44D59B621408956C5 /* BeatTracker.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FB4D3EF3BEF168892E4CCCB0; };
 		6FAEDA19B4826C1B4505EDF3 /* OnnxBackend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 76365C7E6B660E6821EC2955; };
@@ -155,6 +160,7 @@
 		CC369D4A57279C931588696A /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0555A1E3F9B703A1BA75D1DA; };
 		7C9E879A6F74391AA11AEB9F /* LyricsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99CC8562FE0538D43DB2C20; };
 		1E6A036724DD3F00F26098D1 /* MacView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2A6EA457EB8993FF951961; };
+		60A648518922F980BC8D6D5A /* MiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F297F0C343F82F9BEC01162A; };
 		6E399FE50A18DC6A31DBF908 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9E524FC1D88BA79679466E; };
 		312879BAA8A500B3AA37D77D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0CC496DD98907DC551D86D; };
 		A9B1367D8F68F60042EF39D1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -179,6 +185,7 @@
 		838248CAA0E23712048A3C4E = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 				A3505D8384842135B64ECC6A,
 				7D20B5EB50DA1EE7640A98AB,
+				37B612A2CDFB8536A1CED57E,
 				98986631FE41BD3E3FC738A8,
 				255F1AF44D59B621408956C5,
 				6FAEDA19B4826C1B4505EDF3,
@@ -201,6 +208,7 @@
 				CC369D4A57279C931588696A,
 				7C9E879A6F74391AA11AEB9F,
 				1E6A036724DD3F00F26098D1,
+				60A648518922F980BC8D6D5A,
 				6E399FE50A18DC6A31DBF908,
 				312879BAA8A500B3AA37D77D,
 			); runOnlyForDeploymentPostprocessing = 0; };
