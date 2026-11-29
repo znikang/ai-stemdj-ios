@@ -141,9 +141,9 @@ final class DJModel: ObservableObject {
 
     private func separate(file: URL, key: String, title: String, deck: Int?) {
         if useMac {
-            separateOnMac(file: local, key: key, title: title, deck: deck)
+            separateOnMac(file: file, key: key, title: title, deck: deck)
         } else {
-            separateHere(file: local, key: key, title: title, deck: deck)
+            separateHere(file: file, key: key, title: title, deck: deck)
         }
     }
 
