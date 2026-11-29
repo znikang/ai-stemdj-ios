@@ -1,6 +1,7 @@
 #include "StemDJBridge.h"
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "Core/BeatTracker.h"
+#include "Core/OnnxBackend.h"
 #include "Core/Separator.h"
 #include "Core/StemEngine.h"
 #include "Core/WavIO.h"
@@ -98,5 +100,77 @@ void sdj_set_beat_grid(SDJEngine* e, int d, const double* beats, int count, int 
 }
 
 void sdj_set_sync(SDJEngine* e, int d, bool on) { e->engine.deck(d).setSync(on); }
+
+}  // extern "C"
+
+struct SDJSeparator {
+    OnnxBackend backend;
+    std::string report;
+    std::string error;
+    std::atomic<float> progress{0.f};
+    std::atomic<bool> cancel{false};
+};
+
+namespace {
+std::string g_loadError;
+}
+
+extern "C" {
+
+SDJSeparator* sdj_separator_load(const char* manifest, const char* cacheDir, bool useCoreML, const char** error) {
+    auto s = std::make_unique<SDJSeparator>();
+    OnnxOptions o;
+    o.intraOpThreads = 4;
+    o.lowMemory = true;
+    o.useCoreML = useCoreML;
+    o.cacheDir = cacheDir ? cacheDir : "";
+    std::string err;
+    if (!s->backend.load(manifest ? manifest : "", o, &err)) {
+        g_loadError = err.empty() ? "模型載入失敗" : err;
+        if (error) *error = g_loadError.c_str();
+        return nullptr;
+    }
+    s->report = s->backend.diagnostics();
+    return s.release();
+}
+
+void sdj_separator_free(SDJSeparator* s) { delete s; }
+const char* sdj_separator_report(SDJSeparator* s) { return s->report.c_str(); }
+float sdj_separator_progress(SDJSeparator* s) { return s->progress.load(); }
+void sdj_separator_cancel(SDJSeparator* s) { s->cancel.store(true); }
+
+const char* sdj_separate(SDJSeparator* s, const float* left, const float* right, long long frames, const char* outDir) {
+    s->cancel.store(false);
+    s->progress.store(0.f);
+    SeparateOptions opt;
+    opt.threads = 1;  // one window at a time: ORT / Core ML parallelise inside
+    std::unique_ptr<TrackData> t;
+    try {
+        t = separate(s->backend, left, right, frames, opt, [s](float p) { s->progress.store(p); }, &s->cancel);
+    } catch (const Cancelled&) {
+        s->error = "已取消";
+        return s->error.c_str();
+    } catch (const std::bad_alloc&) {
+        s->error = "記憶體不足";
+        return s->error.c_str();
+    } catch (const std::exception& e) {
+        s->error = e.what();
+        return s->error.c_str();
+    }
+    if (!t) {
+        s->error = "分軌失敗";
+        return s->error.c_str();
+    }
+    for (int i = 0; i < t->numStems; ++i) {
+        const std::string path = std::string(outDir) + "/" + kStemNames[i] + ".wav";
+        std::string err;
+        if (!writeWav16Stereo(path, t->pcm[i].data(), t->length, static_cast<int>(t->sampleRate), &err)) {
+            s->error = "存不了分軌：" + err;
+            return s->error.c_str();
+        }
+    }
+    s->progress.store(1.f);
+    return nullptr;
+}
 
 }  // extern "C"

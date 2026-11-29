@@ -1,9 +1,12 @@
 # StemDJ for iPhone
 
-The DJ app on iPhone: two decks of 6 stems (drums, bass, other, vocals,
-guitar, piano), keylock, SYNC, karaoke lyrics. Songs are separated on your Mac
-(StemDJ for Mac, BS-RoFormer SW) over Wi‑Fi, exactly like the Android app, and
-the stems are kept on the iPhone.
+The DJ app on iPhone: two decks of stems, keylock, SYNC, karaoke lyrics. Like
+the Android app, songs are separated either
+- on the iPhone: htdemucs, 4 stems (drums, bass, other, vocals), same C++ as
+  Android with ONNX Runtime's Core ML provider (Neural Engine); the model is
+  downloaded on first use, or
+- on your Mac over Wi‑Fi: BS-RoFormer SW, 6 stems (+ guitar, piano).
+The stems are kept on the iPhone.
 
 - Playback engine: the same C++ core as the Android app (`StemDJ/Engine/Core`,
   copied from znikang/ai-stemdj with `scripts/sync_core.sh`), called from Swift
@@ -17,7 +20,9 @@ the stems are kept on the iPhone.
 ```
 git clone https://github.com/znikang/ai-stemdj-ios && cd ai-stemdj-ios
 scripts/build_local.sh          # builds and installs on the connected iPhone
-open StemDJ.xcodeproj           # or in Xcode: Signing → Team = your Apple ID, then ▶
+# or, in Xcode:
+scripts/fetch_vendor.sh         # once: ONNX Runtime + Eigen into Vendor/
+open StemDJ.xcodeproj           # Signing → Team = your Apple ID, then ▶
 ```
 Needs Xcode 15+. After adding or removing source files run
 `python3 scripts/gen_xcodeproj.py` (rewrites StemDJ.xcodeproj). First time:
@@ -30,5 +35,5 @@ With a free Apple ID the app stops opening after 7 days: run the script again.
 If Xcode says the bundle id is taken: `STEMDJ_BUNDLE_ID=com.yourname.stemdj scripts/build_local.sh`.
 
 ## Licenses
-Signalsmith Stretch / Linear: MIT. Separation model (on the Mac): BS-RoFormer
+Signalsmith Stretch / Linear: MIT. ONNX Runtime: MIT. Eigen: MPL-2.0. demucs.onnx: MIT. htdemucs weights (Meta): MIT. Separation model (on the Mac): BS-RoFormer
 SW by jarredou, CC-BY-NC-SA-4.0 (non-commercial). Lyrics: lrclib.net.

@@ -35,6 +35,8 @@
 			); path = Engine; sourceTree = "<group>"; };
 		FB4D3EF3BEF168892E4CCCB0 /* BeatTracker.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BeatTracker.cpp; sourceTree = "<group>"; };
 		5CEB3F99BC2AFEDCD7825874 /* BeatTracker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BeatTracker.h; sourceTree = "<group>"; };
+		76365C7E6B660E6821EC2955 /* OnnxBackend.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = OnnxBackend.cpp; sourceTree = "<group>"; };
+		A15EB0101C34579C058843D6 /* OnnxBackend.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OnnxBackend.h; sourceTree = "<group>"; };
 		E7397AFDC454973EE0EDD06F /* Resampler.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Resampler.cpp; sourceTree = "<group>"; };
 		0BC71EB4F3BED2E2540839CB /* Resampler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Resampler.h; sourceTree = "<group>"; };
 		DA4AAFBE09A4F6C245E60F3B /* Separator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Separator.cpp; sourceTree = "<group>"; };
@@ -47,6 +49,8 @@
 				AF0AE47079E726F1CF5897B6,
 				FB4D3EF3BEF168892E4CCCB0,
 				5CEB3F99BC2AFEDCD7825874,
+				76365C7E6B660E6821EC2955,
+				A15EB0101C34579C058843D6,
 				E7397AFDC454973EE0EDD06F,
 				0BC71EB4F3BED2E2540839CB,
 				DA4AAFBE09A4F6C245E60F3B,
@@ -57,8 +61,19 @@
 				B5B2BE603517AC4014D200CE,
 			); path = Core; sourceTree = "<group>"; };
 		AF0AE47079E726F1CF5897B6 = {isa = PBXGroup; children = (
+				703823EAF6F78926A89470F3,
 				B19D798F8EC73277107374D6,
 			); path = third_party; sourceTree = "<group>"; };
+		9F1A5CC490A304ABCA3E3C14 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		2025443B2C5EB5E561621840 /* dsp.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = dsp.cpp; sourceTree = "<group>"; };
+		CF72B96E56516A746BB7CAEC /* model_apply.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = model_apply.cpp; sourceTree = "<group>"; };
+		9A725FA1D0C7971DE97BCF5E /* model_inference.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = model_inference.cpp; sourceTree = "<group>"; };
+		703823EAF6F78926A89470F3 = {isa = PBXGroup; children = (
+				9F1A5CC490A304ABCA3E3C14,
+				2025443B2C5EB5E561621840,
+				CF72B96E56516A746BB7CAEC,
+				9A725FA1D0C7971DE97BCF5E,
+			); path = demucs_onnx; sourceTree = "<group>"; };
 		7ED0E05AB320012D291B9AAB /* LICENSE-linear.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LICENSE-linear.txt"; sourceTree = "<group>"; };
 		CDFB6392BAE912834362F299 /* LICENSE-stretch.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "LICENSE-stretch.txt"; sourceTree = "<group>"; };
 		8D6687C7BEA353A3E76976D6 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -81,10 +96,12 @@
 				82094916664A673393532CB3,
 			); path = Mac; sourceTree = "<group>"; };
 		BBC538B18F7B3E528A79D087 /* DJModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DJModel.swift; sourceTree = "<group>"; };
+		B69C554596F4C13CC8423E35 /* LocalSeparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSeparator.swift; sourceTree = "<group>"; };
 		EB23F8225A9A9F3264598BB8 /* Lyrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyrics.swift; sourceTree = "<group>"; };
 		9BBB18C3E276FD50DAA9CE13 /* Song.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Song.swift; sourceTree = "<group>"; };
 		33C32FFD8CD93B36D59E09BC = {isa = PBXGroup; children = (
 				BBC538B18F7B3E528A79D087,
+				B69C554596F4C13CC8423E35,
 				EB23F8225A9A9F3264598BB8,
 				9BBB18C3E276FD50DAA9CE13,
 			); path = Model; sourceTree = "<group>"; };
@@ -106,12 +123,17 @@
 		7D20B5EB50DA1EE7640A98AB /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF2E23052C1EC03591360FA; };
 		98986631FE41BD3E3FC738A8 /* StemDJBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CC41C4DFD5B35B1393D0C043; };
 		255F1AF44D59B621408956C5 /* BeatTracker.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FB4D3EF3BEF168892E4CCCB0; };
+		6FAEDA19B4826C1B4505EDF3 /* OnnxBackend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 76365C7E6B660E6821EC2955; };
 		CD8F8CD96F77D42E93788DA2 /* Resampler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E7397AFDC454973EE0EDD06F; };
 		469F863D852E20B77BC15A01 /* Separator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DA4AAFBE09A4F6C245E60F3B; };
 		FDF7FA8F11B75C9CA6494492 /* StemEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A1C5BA6E82A8D2A23BCA3D02; };
 		7E50BF06AD031A2A59F147F8 /* WavIO.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 271BB7B04832ECA1D5D33EBC; };
+		53612486404049387889134A /* dsp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2025443B2C5EB5E561621840; };
+		8B4789786207FA8714CCECEC /* model_apply.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CF72B96E56516A746BB7CAEC; };
+		752D60431BD81707BD58B4C8 /* model_inference.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9A725FA1D0C7971DE97BCF5E; };
 		14B46C97A295E44CDCEE92E1 /* MacClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82094916664A673393532CB3; };
 		5FEE63D20BAB14452E5F594C /* DJModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC538B18F7B3E528A79D087; };
+		C3E659AAD4C1F31734A87134 /* LocalSeparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69C554596F4C13CC8423E35; };
 		4D26DFD34982FD907D54DAA0 /* Lyrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB23F8225A9A9F3264598BB8; };
 		68E8508812C17DE14A8A7E6C /* Song.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BBB18C3E276FD50DAA9CE13; };
 		EA489D60B6932FCD87E02259 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BC4218AE3A6AF89796F69B; };
@@ -120,9 +142,15 @@
 		1E6A036724DD3F00F26098D1 /* MacView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2A6EA457EB8993FF951961; };
 		6E399FE50A18DC6A31DBF908 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9E524FC1D88BA79679466E; };
 		312879BAA8A500B3AA37D77D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0CC496DD98907DC551D86D; };
+		814BAFFC784DCE09F9CA0D01 /* onnxruntime.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = onnxruntime.xcframework; path = Vendor/onnxruntime.xcframework; sourceTree = SOURCE_ROOT; };
+		763A7C874F7EC15B824C7A5A /* onnxruntime.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 814BAFFC784DCE09F9CA0D01; };
+		5A559843A90E30B141C300FB = {isa = PBXGroup; children = (
+				814BAFFC784DCE09F9CA0D01,
+			); name = Frameworks; sourceTree = "<group>"; };
 		F5BF48AA40CAD7891EB709FC /* StemDJ.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StemDJ.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8C4FDD7B635240BD562EBB49 = {isa = PBXGroup; children = (
 				EB4889DFE1520432899D10A8,
+				5A559843A90E30B141C300FB,
 				B23D89B2D2DF3745A003AEB1,
 			); sourceTree = "<group>"; };
 		B23D89B2D2DF3745A003AEB1 = {isa = PBXGroup; children = (
@@ -133,12 +161,17 @@
 				7D20B5EB50DA1EE7640A98AB,
 				98986631FE41BD3E3FC738A8,
 				255F1AF44D59B621408956C5,
+				6FAEDA19B4826C1B4505EDF3,
 				CD8F8CD96F77D42E93788DA2,
 				469F863D852E20B77BC15A01,
 				FDF7FA8F11B75C9CA6494492,
 				7E50BF06AD031A2A59F147F8,
+				53612486404049387889134A,
+				8B4789786207FA8714CCECEC,
+				752D60431BD81707BD58B4C8,
 				14B46C97A295E44CDCEE92E1,
 				5FEE63D20BAB14452E5F594C,
+				C3E659AAD4C1F31734A87134,
 				4D26DFD34982FD907D54DAA0,
 				68E8508812C17DE14A8A7E6C,
 				EA489D60B6932FCD87E02259,
@@ -149,6 +182,7 @@
 				312879BAA8A500B3AA37D77D,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		09A82846EB709A06A7813A7E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+				763A7C874F7EC15B824C7A5A,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		B38B8EFCFFAEB0E290034F10 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			); runOnlyForDeploymentPostprocessing = 0; };
@@ -218,12 +252,27 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"NDEBUG=1",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Vendor/eigen",
+					"$(SRCROOT)/Vendor/ort-include",
+				);
 				INFOPLIST_FILE = StemDJ/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					CoreML,
+					"-lc++",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.znikang.stemdj;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STEMDJ_COMMIT = local;
@@ -241,12 +290,27 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"NDEBUG=1",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Vendor/eigen",
+					"$(SRCROOT)/Vendor/ort-include",
+				);
 				INFOPLIST_FILE = StemDJ/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					CoreML,
+					"-lc++",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.znikang.stemdj;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STEMDJ_COMMIT = local;

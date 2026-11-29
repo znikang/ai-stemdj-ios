@@ -89,7 +89,8 @@ struct DeckCard: View {
             }
             switch d.status {
             case .empty:
-                Text("按「匯入」選一首歌（會送到 Mac 分軌），或到「曲庫」挑").font(.callout).foregroundStyle(Theme.dim)
+                Text(dj.useMac ? "按「匯入」選一首歌（送到 Mac 分 6 軌），或到「曲庫」挑" : "按「匯入」選一首歌（在 iPhone 上分 4 軌），或到「曲庫」挑")
+                    .font(.callout).foregroundStyle(Theme.dim)
             case .loading:
                 if let j = dj.jobs.first(where: { $0.id == d.key }), !j.done {
                     ProgressView(value: j.progress) { Text("\(j.stage) \(Int(j.progress * 100))%").font(.caption) }
@@ -110,7 +111,7 @@ struct DeckCard: View {
     private func ready(_ d: DeckState, _ accent: Color) -> some View {
         SeekBar(d: d, accent: accent) { dj.seek(deck, fraction: $0) }.frame(height: 32)
         HStack(spacing: 6) {
-            ForEach(0..<6, id: \.self) { s in StemPad(deck: deck, stem: s).frame(height: 52) }
+            ForEach(0..<d.stems, id: \.self) { s in StemPad(deck: deck, stem: s).frame(height: 52) }
         }
         HStack(spacing: 10) {
             Button { dj.cue(deck) } label: {

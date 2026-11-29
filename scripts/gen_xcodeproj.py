@@ -75,6 +75,14 @@ for f in sources:
     objs.append(f"\t\t{oid('build', f)} /* {os.path.basename(f)} in Sources */ = {{isa = PBXBuildFile; "
                 f"fileRef = {oid('ref', f)}; }};\n")
 
+# ONNX Runtime (scripts/fetch_vendor.sh puts it in Vendor/, not in git).
+ORT_REF, ORT_BUILD, FW_GROUP = oid("ref", "Vendor/onnxruntime.xcframework"), oid("build", "ort"), oid("group", "Frameworks")
+objs.append(f"\t\t{ORT_REF} /* onnxruntime.xcframework */ = {{isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; "
+            f"name = onnxruntime.xcframework; path = Vendor/onnxruntime.xcframework; sourceTree = SOURCE_ROOT; }};\n")
+objs.append(f"\t\t{ORT_BUILD} /* onnxruntime.xcframework in Frameworks */ = {{isa = PBXBuildFile; fileRef = {ORT_REF}; }};\n")
+objs.append(f"\t\t{FW_GROUP} = {{isa = PBXGroup; children = (\n\t\t\t\t{ORT_REF},\n\t\t\t); name = Frameworks; "
+            f"sourceTree = \"<group>\"; }};\n")
+
 PRODUCT = oid("product")
 MAIN = oid("main-group")
 PRODUCTS = oid("products-group")
@@ -85,7 +93,7 @@ P_LIST, T_LIST = oid("list-project"), oid("list-target")
 
 objs.append(f"\t\t{PRODUCT} /* {NAME}.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; "
             f"includeInIndex = 0; path = {NAME}.app; sourceTree = BUILT_PRODUCTS_DIR; }};\n")
-objs.append(f"\t\t{MAIN} = {{isa = PBXGroup; children = (\n\t\t\t\t{oid('group', SRC)},\n\t\t\t\t{PRODUCTS},\n\t\t\t); "
+objs.append(f"\t\t{MAIN} = {{isa = PBXGroup; children = (\n\t\t\t\t{oid('group', SRC)},\n\t\t\t\t{FW_GROUP},\n\t\t\t\t{PRODUCTS},\n\t\t\t); "
             f"sourceTree = \"<group>\"; }};\n")
 objs.append(f"\t\t{PRODUCTS} = {{isa = PBXGroup; children = (\n\t\t\t\t{PRODUCT},\n\t\t\t); name = Products; "
             f"sourceTree = \"<group>\"; }};\n")
@@ -93,7 +101,7 @@ objs.append(f"\t\t{PRODUCTS} = {{isa = PBXGroup; children = (\n\t\t\t\t{PRODUCT}
 src_files = "".join(f"\t\t\t\t{oid('build', f)},\n" for f in sources)
 objs.append(f"\t\t{SRC_PHASE} = {{isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (\n{src_files}\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
-objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t); "
+objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{ORT_BUILD},\n\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
 objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
@@ -136,6 +144,9 @@ target_cfg = {
     "CURRENT_PROJECT_VERSION": "1",
     "DEVELOPMENT_TEAM": "",
     "ENABLE_PREVIEWS": "YES",
+    "GCC_PREPROCESSOR_DEFINITIONS": ["$(inherited)", "NDEBUG=1"],  # Eigen bounds checks off (much faster)
+    "HEADER_SEARCH_PATHS": ["$(inherited)", "$(SRCROOT)/Vendor/eigen", "$(SRCROOT)/Vendor/ort-include"],
+    "OTHER_LDFLAGS": ["$(inherited)", "-framework", "CoreML", "-lc++"],
     "INFOPLIST_FILE": f"{SRC}/Info.plist",
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks"],
     "MARKETING_VERSION": "0.1",

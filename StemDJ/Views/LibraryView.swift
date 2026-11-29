@@ -11,9 +11,21 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Picker("匯入時用", selection: $dj.useMac) {
+                        Text("iPhone（4 軌）").tag(false)
+                        Text("Mac（6 軌）").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("匯入時用")
+                } footer: {
+                    Text(dj.useMac ? "送到配對的 Mac 用 BS-RoFormer 分 6 軌（品質最好，要同一個 Wi‑Fi）。"
+                                   : "在這支 iPhone 上用 htdemucs 分 4 軌（不用 Mac；第一次會下載模型）。")
+                }
                 let running = dj.jobs.filter { !$0.done && $0.error == nil }
                 if !running.isEmpty {
-                    Section("Mac 分軌中") {
+                    Section("分軌中") {
                         ForEach(running) { j in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(j.title).lineLimit(1)
@@ -24,14 +36,14 @@ struct LibraryView: View {
                 }
                 Section {
                     if dj.songs.isEmpty {
-                        Text("還沒有歌。按右上角 ＋ 選一首，會送到 Mac 用 BS-RoFormer 分成 6 軌。")
+                        Text("還沒有歌。按右上角 ＋ 選一首歌來分軌。")
                             .font(.callout).foregroundStyle(Theme.dim)
                     }
                     ForEach(dj.songs) { s in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.title).lineLimit(1)
-                                Text((s.bpm.map { String(format: "%.0f BPM · ", $0) } ?? "") + "6 軌")
+                                Text((s.bpm.map { String(format: "%.0f BPM · ", $0) } ?? "") + s.engineLabel)
                                     .font(.caption).foregroundStyle(Theme.dim)
                             }
                             Spacer()

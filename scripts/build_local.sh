@@ -13,6 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+scripts/fetch_vendor.sh
+
 # Signing team: $STEMDJ_TEAM, else the team of the first "Apple Development" certificate.
 if [ -z "${STEMDJ_TEAM:-}" ]; then
   STEMDJ_TEAM=$(security find-certificate -a -c "Apple Development" -p 2>/dev/null \

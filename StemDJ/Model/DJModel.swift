@@ -23,6 +23,7 @@ struct DeckState: Equatable {
     var sync = false
     var lyrics: SongLyrics?
     var lyricsStatus = ""
+    var stems = 6
 }
 
 /// A song on its way through the Mac.
@@ -46,6 +47,14 @@ final class DJModel: ObservableObject {
     let audio = AudioEngine()
     let store = SongStore()
     let mac = MacClient()
+    let local = LocalSeparator()
+    /// Where new songs are separated: Mac (6 stems) or this iPhone (4 stems).
+    @Published var useMac: Bool = UserDefaults.standard.object(forKey: "useMac") as? Bool ?? false {
+        didSet { UserDefaults.standard.set(useMac, forKey: "useMac") }
+    }
+    @Published var useCoreML: Bool = UserDefaults.standard.object(forKey: "useCoreML") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(useCoreML, forKey: "useCoreML") }
+    }
     private var h: OpaquePointer { audio.handle }
     private var timer: Timer?
     private var tick = 0
@@ -112,8 +121,64 @@ final class DJModel: ObservableObject {
             if let deck { load(song, to: deck) }
             return
         }
-        separateOnMac(file: local, key: key, title: title, deck: deck)
+        if useMac {
+            separateOnMac(file: local, key: key, title: title, deck: deck)
+        } else {
+            separateHere(file: local, key: key, title: title, deck: deck)
+        }
     }
+
+    /// htdemucs on this iPhone (4 stems). One song at a time.
+    private var localBusy = false
+    private var localQueue: [(URL, String, String, Int?)] = []
+
+    private func separateHere(file: URL, key: String, title: String, deck: Int?) {
+        setJob(MacJob(id: key, title: title, stage: localBusy ? "排隊中" : "準備", progress: 0))
+        if let deck {
+            sdj_set_playing(h, Int32(deck), false)
+            decks[deck] = DeckState(status: .loading, key: key, title: title)
+        }
+        localQueue.append((file, key, title, deck))
+        runLocalQueue()
+    }
+
+    private func runLocalQueue() {
+        guard !localBusy, !localQueue.isEmpty else { return }
+        localBusy = true
+        let (file, key, title, deck) = localQueue.removeFirst()
+        let sep = local
+        let outDir = store.dir(key)
+        let coreML = useCoreML
+        Task {
+            do {
+                if !sep.modelReady {
+                    try await sep.downloadModel { p in
+                        Task { @MainActor in self.setJob(MacJob(id: key, title: title, stage: "第一次：下載分軌模型", progress: p)) }
+                    }
+                }
+                let t0 = Date()
+                try await Task.detached(priority: .userInitiated) {
+                    try sep.separate(file: file, outDir: outDir, useCoreML: coreML) { stage, p in
+                        Task { @MainActor in self.setJob(MacJob(id: key, title: title, stage: stage, progress: p)) }
+                    }
+                }.value
+                try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                let song = Song(key: key, title: title, engine: "iphone")
+                store.save(song)
+                let secs = Int(Date().timeIntervalSince(t0))
+                setJob(MacJob(id: key, title: title, stage: "完成（\(secs / 60):\(String(format: "%02d", secs % 60))），已加入曲庫", progress: 1, done: true))
+                refreshLibrary()
+                if let deck, decks[deck].key == key { load(song, to: deck) }
+            } catch {
+                setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
+                if let deck, decks[deck].key == key { decks[deck].status = .error(error.localizedDescription) }
+            }
+            localBusy = false
+            runLocalQueue()
+        }
+    }
+
+    func cancelLocal() { local.cancel() }
 
     private func separateOnMac(file: URL, key: String, title: String, deck: Int?) {
         setJob(MacJob(id: key, title: title, stage: "準備上傳", progress: 0))
@@ -127,7 +192,7 @@ final class DJModel: ObservableObject {
                     self?.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
                 }
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
-                let song = Song(key: key, title: title)
+                let song = Song(key: key, title: title, engine: "mac")
                 store.save(song)
                 setJob(MacJob(id: key, title: title, stage: "完成，已加入曲庫", progress: 1, done: true))
                 refreshLibrary()
@@ -154,6 +219,7 @@ final class DJModel: ObservableObject {
         sdj_set_playing(h, d, false)
         var s = DeckState(status: .loading, key: song.key, title: song.title)
         s.keylock = decks[deck].keylock
+        s.stems = song.stems
         decks[deck] = s
         let paths = store.stemURLs(song.key).map(\.path)
         let store = self.store

@@ -45,6 +45,25 @@ int sdj_analyze_beats(const char* wavPath, double* beats, int capacity, double* 
 void sdj_set_beat_grid(SDJEngine* e, int deck, const double* beats, int count, int downbeat);
 void sdj_set_sync(SDJEngine* e, int deck, bool on);
 
+// ---- on-device separation (htdemucs, 4 stems; same C++ as the Android app)
+
+typedef struct SDJSeparator SDJSeparator;
+
+// Loads the split htdemucs ONNX model (manifest .txt). useCoreML: Neural
+// Engine / GPU where Core ML supports the graph, CPU elsewhere. Returns NULL on
+// failure; *error then points to a message valid until the next load.
+SDJSeparator* sdj_separator_load(const char* manifestPath, const char* cacheDir, bool useCoreML, const char** error);
+void sdj_separator_free(SDJSeparator* s);
+// Load report ("Core ML parts: 12/15" ...).
+const char* sdj_separator_report(SDJSeparator* s);
+
+// Separates 44.1 kHz planar stereo into outDir/{drums,bass,other,vocals}.wav.
+// Blocking (run it on a background thread). Returns NULL or an error message.
+const char* sdj_separate(SDJSeparator* s, const float* left, const float* right, long long frames, const char* outDir);
+// From any thread while sdj_separate runs: 0..1, and stop.
+float sdj_separator_progress(SDJSeparator* s);
+void sdj_separator_cancel(SDJSeparator* s);
+
 #ifdef __cplusplus
 }
 #endif

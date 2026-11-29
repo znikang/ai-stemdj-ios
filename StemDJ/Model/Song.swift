@@ -12,7 +12,11 @@ struct Song: Codable, Identifiable, Equatable {
     var title: String
     var addedAt: Date = Date()
     var bpm: Double?
+    /// "mac" (BS-RoFormer, 6 stems) or "iphone" (htdemucs, 4 stems). nil = mac.
+    var engine: String?
     var id: String { key }
+    var stems: Int { engine == "iphone" ? 4 : 6 }
+    var engineLabel: String { engine == "iphone" ? "iPhone · 4 軌" : "Mac · 6 軌" }
 }
 
 struct BeatFile: Codable {
@@ -32,8 +36,13 @@ final class SongStore {
     }
 
     func dir(_ key: String) -> URL { root.appendingPathComponent(key, isDirectory: true) }
-    func stemURLs(_ key: String) -> [URL] { kStemNames.map { dir(key).appendingPathComponent("\($0).wav") } }
-    func hasStems(_ key: String) -> Bool { stemURLs(key).allSatisfy { FileManager.default.fileExists(atPath: $0.path) } }
+    /// The stem WAVs this song has, in engine order (4 for iPhone songs, 6 for Mac ones).
+    func stemURLs(_ key: String) -> [URL] {
+        kStemNames.map { dir(key).appendingPathComponent("\($0).wav") }
+            .prefix { FileManager.default.fileExists(atPath: $0.path) }
+            .map { $0 }
+    }
+    func hasStems(_ key: String) -> Bool { stemURLs(key).count >= 4 }
 
     func list() -> [Song] {
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
@@ -57,7 +66,7 @@ final class SongStore {
         let url = dir(key).appendingPathComponent("beats.json")
         if let d = try? Data(contentsOf: url), let b = try? JSONDecoder().decode(BeatFile.self, from: d) { return b }
         // Not analysed yet: the drums stem (same tracker as Android, ~1 s).
-        let drums = stemURLs(key)[0].path
+        guard let drums = stemURLs(key).first?.path else { return nil }
         let cap = 8192
         var buf = [Double](repeating: 0, count: cap)
         var bpm = 0.0
