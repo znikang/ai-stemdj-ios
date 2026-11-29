@@ -32,7 +32,7 @@ if [ ! -d onnxruntime.xcframework ] || [ ! -f ort-include/onnxruntime_cxx_api.h 
   mkdir ort-include && cp "$(dirname "$HDR")"/*.h ort-include/
   rm -rf ort-tmp
   BIN=$(find onnxruntime.xcframework -path '*ios-arm64/*' -type f \( -name '*.a' -o -name onnxruntime \) | grep -v simulator | head -1)
-  echo "ONNX Runtime：$BIN（$(file -b "$BIN" | cut -c1-60)）"
+  echo "ONNX Runtime：${BIN}（$(file -b "$BIN" | cut -c1-60)）"
 fi
 
 if [ ! -f eigen/Eigen/Dense ]; then
