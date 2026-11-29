@@ -21,7 +21,7 @@ struct DJView: View {
     }
 }
 
-/// Lyrics of the deck you hear, the sung part of the line coloured word by word.
+/// Lyrics of the deck you hear, the sung part of the line filling in with colour.
 struct LyricsStrip: View {
     @EnvironmentObject var dj: DJModel
     @State private var sheetDeck: Int?
@@ -35,8 +35,9 @@ struct LyricsStrip: View {
                     let ms = Int(s.position * 1000)
                     let i = l.lineAt(ms)
                     VStack(alignment: .leading, spacing: 2) {
-                        karaoke(i >= 0 ? LyricLine(t: l.time(of: i), text: l.lines[i].text, words: l.words(of: i)) : nil,
-                                ms: ms, accent: Theme.deck[d])
+                        (i >= 0 && !l.lines[i].text.isEmpty
+                            ? karaokeText(l.sungPieces(i, ms: ms), rest: Theme.dim, sung: Theme.deck[d])
+                            : Text("♪"))
                             .font(.headline).lineLimit(2)
                         if i + 1 < l.lines.count {
                             Text(l.lines[i + 1].text).font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
@@ -58,15 +59,23 @@ struct LyricsStrip: View {
             if let d = sheetDeck { LyricsSheet(deck: d).environmentObject(dj) }
         }
     }
+}
 
-    private func karaoke(_ line: LyricLine?, ms: Int, accent: Color) -> Text {
-        guard let line else { return Text("♪") }
-        guard !line.words.isEmpty else { return Text(line.text.isEmpty ? "♪" : line.text) }
-        return line.words.reduce(Text("")) { acc, w in
-            let latin = (w.w.unicodeScalars.first?.value ?? 0) < 0x2E80
-            return acc + Text(latin ? w.w + " " : w.w).foregroundColor(ms >= w.t + w.d / 2 ? accent : Theme.text)
-        }
+/// The current line with the sung part filling in, character by character (blended mid-character).
+func karaokeText(_ pieces: [(String, Double)], rest: Color, sung: Color) -> Text {
+    let a = UIColor(rest), b = UIColor(sung)
+    var r0: CGFloat = 0, g0: CGFloat = 0, b0: CGFloat = 0, a0: CGFloat = 0
+    var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+    a.getRed(&r0, green: &g0, blue: &b0, alpha: &a0)
+    b.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+    var out = AttributedString()
+    for (c, p) in pieces {
+        var s = AttributedString(c)
+        let t = CGFloat(p)
+        s.foregroundColor = Color(red: r0 + (r1 - r0) * t, green: g0 + (g1 - g0) * t, blue: b0 + (b1 - b0) * t)
+        out.append(s)
     }
+    return Text(out)
 }
 
 struct DeckCard: View {

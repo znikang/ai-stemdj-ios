@@ -55,6 +55,35 @@ struct SongLyrics: Codable, Equatable {
         lines[i].words.map { LyricWord(t: warp($0.t), d: $0.d, w: $0.w) }
     }
 
+    /// Line `i` split into characters, each with how far it has been sung at `ms`
+    /// (0...1) — a karaoke sweep. Uses the word timing when the line has it;
+    /// otherwise the line is swept evenly from its start towards the next line.
+    func sungPieces(_ i: Int, ms: Int) -> [(String, Double)] {
+        guard lines.indices.contains(i) else { return [] }
+        func frac(_ t0: Int, _ len: Int) -> Double { min(1, max(0, Double(ms - t0) / Double(max(len, 1)))) }
+        var out: [(String, Double)] = []
+        let ws = words(of: i)
+        if !ws.isEmpty {
+            for (k, w) in ws.enumerated() {
+                let cs = w.w.map(String.init)
+                let step = max(w.d, 1) / max(cs.count, 1)
+                for (j, c) in cs.enumerated() { out.append((c, frac(w.t + j * step, step))) }
+                let latin = (w.w.unicodeScalars.first?.value ?? 0) < 0x2E80
+                if latin && k < ws.count - 1 { out.append((" ", out.last?.1 ?? 0)) }
+            }
+            return out
+        }
+        let cs = lines[i].text.map(String.init)
+        guard !cs.isEmpty else { return out }
+        let start = time(of: i)
+        let next = i + 1 < lines.count ? time(of: i + 1) : start + cs.count * 400
+        // Leave a short gap before the next line; don't crawl through long instrumental gaps.
+        let dur = max(300, min(next - start - 150, cs.count * 450 + 800))
+        let step = dur / cs.count
+        for (j, c) in cs.enumerated() { out.append((c, frac(start + j * step, step))) }
+        return out
+    }
+
     /// Index of the line sung at `ms` (track time), -1 before the first.
     func lineAt(_ ms: Int) -> Int {
         var lo = 0, hi = lines.count - 1, ans = -1

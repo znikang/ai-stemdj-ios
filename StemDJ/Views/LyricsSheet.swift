@@ -40,9 +40,10 @@ struct LyricsSheet: View {
                         ForEach(Array(l.lines.enumerated()), id: \.offset) { i, ln in
                             HStack(alignment: .firstTextBaseline) {
                                 Text(fmt(Double(l.time(of: i)) / 1000)).font(.caption.monospacedDigit()).foregroundStyle(Theme.dim)
-                                Text(ln.text.isEmpty ? "♪" : ln.text)
+                                (i == cur && !ln.text.isEmpty
+                                    ? karaokeText(l.sungPieces(i, ms: now), rest: Theme.text, sung: Theme.deck[deck])
+                                    : Text(ln.text.isEmpty ? "♪" : ln.text).foregroundColor(Theme.text))
                                     .fontWeight(i == cur ? .bold : .regular)
-                                    .foregroundStyle(i == cur ? Theme.deck[deck] : Theme.text)
                                 Spacer()
                                 if pinned.contains(i) { Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.cue) }
                             }
