@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 enum DeckStatus: Equatable { case empty, loading, ready, error(String) }
 
@@ -96,6 +97,10 @@ final class DJModel: ObservableObject {
             }
             if s != decks[d] { decks[d] = s }
         }
+        // Screen stays on while a deck plays (no auto-lock mid-set). Audio keeps
+        // playing in the background anyway (audio background mode).
+        let anyPlaying = decks.contains { $0.playing }
+        if UIApplication.shared.isIdleTimerDisabled != anyPlaying { UIApplication.shared.isIdleTimerDisabled = anyPlaying }
         if tick % 30 == 0 { sdj_collect_garbage(h) }
     }
 
