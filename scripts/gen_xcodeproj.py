@@ -99,6 +99,7 @@ PRODUCTS = oid("products-group")
 TARGET = oid("target")
 PROJECT = oid("project")
 SRC_PHASE, FW_PHASE, RES_PHASE = oid("phase-src"), oid("phase-fw"), oid("phase-res")
+VER_PHASE = oid("phase-version")
 P_LIST, T_LIST = oid("list-project"), oid("list-target")
 
 objs.append(f"\t\t{PRODUCT} /* {NAME}.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; "
@@ -116,8 +117,20 @@ objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask 
 objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{AS_BUILD},\n\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
 
+# Build number = number of git commits, commit id in StemDJCommit: every
+# upload to TestFlight gets a new, increasing build number by itself.
+VER_SCRIPT = ('set -e\\n'
+              'N=$(git -C \\"$SRCROOT\\" rev-list --count HEAD 2>/dev/null || echo 1)\\n'
+              'C=$(git -C \\"$SRCROOT\\" rev-parse --short=7 HEAD 2>/dev/null || echo local)\\n'
+              'P=\\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\\"\\n'
+              '/usr/libexec/PlistBuddy -c \\"Set :CFBundleVersion $N\\" \\"$P\\"\\n'
+              '/usr/libexec/PlistBuddy -c \\"Set :StemDJCommit $C\\" \\"$P\\"\\n')
+objs.append(f"\t\t{VER_PHASE} /* Build number */ = {{isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; "
+            f"files = (\n\t\t\t); inputPaths = (\n\t\t\t); name = \"Build number from git\"; outputPaths = (\n\t\t\t); "
+            f"runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = \"{VER_SCRIPT}\"; }};\n")
+
 objs.append(f"\t\t{TARGET} /* {NAME} */ = {{isa = PBXNativeTarget; buildConfigurationList = {T_LIST}; "
-            f"buildPhases = (\n\t\t\t\t{SRC_PHASE},\n\t\t\t\t{FW_PHASE},\n\t\t\t\t{RES_PHASE},\n\t\t\t); buildRules = (\n\t\t\t); "
+            f"buildPhases = (\n\t\t\t\t{SRC_PHASE},\n\t\t\t\t{FW_PHASE},\n\t\t\t\t{RES_PHASE},\n\t\t\t\t{VER_PHASE},\n\t\t\t); buildRules = (\n\t\t\t); "
             f"dependencies = (\n\t\t\t); name = {NAME}; productName = {NAME}; productReference = {PRODUCT}; "
             f"productType = \"com.apple.product-type.application\"; }};\n")
 
@@ -151,6 +164,7 @@ proj_cfg = {
 }
 target_cfg = {
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+    "ENABLE_USER_SCRIPT_SANDBOXING": "NO",  # the build-number script edits the built Info.plist
     "CODE_SIGN_STYLE": "Automatic",
     # Increased Memory Limit (separation). If signing with your Apple ID refuses
     # it, build with STEMDJ_NO_ENTITLEMENTS=1 (build_local.sh) or clear this.

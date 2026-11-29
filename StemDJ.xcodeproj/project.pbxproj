@@ -192,10 +192,15 @@
 		B38B8EFCFFAEB0E290034F10 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				6DD28044AD0341C665B280E2,
 			); runOnlyForDeploymentPostprocessing = 0; };
+		49C11BA815E610530ABB6BAC /* Build number */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; files = (
+			); inputPaths = (
+			); name = "Build number from git"; outputPaths = (
+			); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "set -e\nN=$(git -C \"$SRCROOT\" rev-list --count HEAD 2>/dev/null || echo 1)\nC=$(git -C \"$SRCROOT\" rev-parse --short=7 HEAD 2>/dev/null || echo local)\nP=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $N\" \"$P\"\n/usr/libexec/PlistBuddy -c \"Set :StemDJCommit $C\" \"$P\"\n"; };
 		42AEFBAE01D2DFD981F7DA7D /* StemDJ */ = {isa = PBXNativeTarget; buildConfigurationList = 6B8556283B90617561D0BB27; buildPhases = (
 				838248CAA0E23712048A3C4E,
 				09A82846EB709A06A7813A7E,
 				B38B8EFCFFAEB0E290034F10,
+				49C11BA815E610530ABB6BAC,
 			); buildRules = (
 			); dependencies = (
 			); name = StemDJ; productName = StemDJ; productReference = F5BF48AA40CAD7891EB709FC; productType = "com.apple.product-type.application"; };
@@ -260,6 +265,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
 					"NDEBUG=1",
@@ -300,6 +306,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
 					"NDEBUG=1",
