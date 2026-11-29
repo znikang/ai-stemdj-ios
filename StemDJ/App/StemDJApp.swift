@@ -29,9 +29,9 @@ struct RootView: View {
             SettingsView().tag(3).tabItem { Label("設定", systemImage: "gearshape") }
         }
         .background(Theme.bg)
-        .fileImporter(isPresented: Binding(get: { dj.importing != nil }, set: { if !$0 { dj.importing = nil } }),
-                      allowedContentTypes: [.audio], allowsMultipleSelection: dj.importing == .library) { result in
-            if case .success(let urls) = result { dj.handlePicked(urls) } else { dj.importing = nil }
+        .fileImporter(isPresented: $dj.showPicker, allowedContentTypes: [.audio],
+                      allowsMultipleSelection: dj.importing == .library) { result in
+            if case .success(let urls) = result { dj.handlePicked(urls) }
         }
         .alert(dj.message ?? "", isPresented: Binding(get: { dj.message != nil }, set: { if !$0 { dj.message = nil } })) {
             Button("好") {}

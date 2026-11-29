@@ -70,7 +70,7 @@ struct LibraryView: View {
             }
             .navigationTitle("曲庫")
             .toolbar {
-                Button { dj.importing = .library } label: { Image(systemName: "plus") }
+                Button { dj.pick(.library) } label: { Image(systemName: "plus") }
             }
             .confirmationDialog("刪除「\(toDelete?.title ?? "")」的分軌？", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }),
                                 titleVisibility: .visible) {

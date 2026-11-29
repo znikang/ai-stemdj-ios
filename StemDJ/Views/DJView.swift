@@ -10,8 +10,8 @@ struct DJView: View {
             LyricsStrip()
             ScrollView {
                 VStack(spacing: 10) {
-                    DeckCard(deck: 0, onImport: { dj.importing = .deck(0) })
-                    DeckCard(deck: 1, onImport: { dj.importing = .deck(1) })
+                    DeckCard(deck: 0, onImport: { dj.pick(.deck(0)) })
+                    DeckCard(deck: 1, onImport: { dj.pick(.deck(1)) })
                 }
                 .padding(.horizontal, 12)
             }

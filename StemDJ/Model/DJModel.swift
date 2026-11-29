@@ -355,7 +355,15 @@ final class DJModel: ObservableObject {
     /// SwiftUI only presents one .fileImporter per window (a second one, e.g. in
     /// another tab, silently does nothing).
     enum ImportTarget: Equatable { case deck(Int), library }
-    @Published var importing: ImportTarget?
+    /// Kept apart from `showPicker`: SwiftUI may clear isPresented before it
+    /// calls the completion handler.
+    private(set) var importing: ImportTarget?
+    @Published var showPicker = false
+
+    func pick(_ target: ImportTarget) {
+        importing = target
+        showPicker = true
+    }
 
     func handlePicked(_ urls: [URL]) {
         guard let target = importing else { return }
