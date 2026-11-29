@@ -24,6 +24,11 @@ struct DeckState: Equatable {
     var lyrics: SongLyrics?
     var lyricsStatus = ""
     var stems = 6
+    /// Playing the original file until the stems exist.
+    var mixOnly = false
+    var stemsReady = false   // separated while the original played: tap to switch
+    var sepError: String?
+    var source: URL?         // the imported file (for 「分軌」 later)
 }
 
 /// A song on its way through the Mac.
@@ -51,6 +56,10 @@ final class DJModel: ObservableObject {
     /// Where new songs are separated: Mac (6 stems) or this iPhone (4 stems).
     @Published var useMac: Bool = UserDefaults.standard.object(forKey: "useMac") as? Bool ?? false {
         didSet { UserDefaults.standard.set(useMac, forKey: "useMac") }
+    }
+    /// Separate as soon as a song is imported (it plays as-is meanwhile).
+    @Published var autoSeparate: Bool = UserDefaults.standard.object(forKey: "autoSeparate") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoSeparate, forKey: "autoSeparate") }
     }
     @Published var useCoreML: Bool = UserDefaults.standard.object(forKey: "useCoreML") as? Bool ?? true {
         didSet { UserDefaults.standard.set(useCoreML, forKey: "useCoreML") }
@@ -121,6 +130,16 @@ final class DJModel: ObservableObject {
             if let deck { load(song, to: deck) }
             return
         }
+        guard let deck else {  // from the library: just separate
+            separate(file: local, key: key, title: title, deck: nil)
+            return
+        }
+        // Play the original right away; separate in the background (or on 「分軌」).
+        playMix(deck: deck, file: local, key: key, title: title)
+        if autoSeparate { separate(file: local, key: key, title: title, deck: deck) }
+    }
+
+    private func separate(file: URL, key: String, title: String, deck: Int?) {
         if useMac {
             separateOnMac(file: local, key: key, title: title, deck: deck)
         } else {
@@ -134,7 +153,7 @@ final class DJModel: ObservableObject {
 
     private func separateHere(file: URL, key: String, title: String, deck: Int?) {
         setJob(MacJob(id: key, title: title, stage: localBusy ? "排隊中" : "準備", progress: 0))
-        if let deck {
+        if let deck, !(decks[deck].key == key && decks[deck].mixOnly) {
             sdj_set_playing(h, Int32(deck), false)
             decks[deck] = DeckState(status: .loading, key: key, title: title)
         }
@@ -168,10 +187,10 @@ final class DJModel: ObservableObject {
                 let secs = Int(Date().timeIntervalSince(t0))
                 setJob(MacJob(id: key, title: title, stage: "完成（\(secs / 60):\(String(format: "%02d", secs % 60))），已加入曲庫", progress: 1, done: true))
                 refreshLibrary()
-                if let deck, decks[deck].key == key { load(song, to: deck) }
+                if let deck { stemsArrived(deck, song) }
             } catch {
                 setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
-                if let deck, decks[deck].key == key { decks[deck].status = .error(error.localizedDescription) }
+                if let deck { separationFailed(deck, key, error.localizedDescription) }
             }
             localBusy = false
             runLocalQueue()
@@ -182,7 +201,7 @@ final class DJModel: ObservableObject {
 
     private func separateOnMac(file: URL, key: String, title: String, deck: Int?) {
         setJob(MacJob(id: key, title: title, stage: "準備上傳", progress: 0))
-        if let deck {
+        if let deck, !(decks[deck].key == key && decks[deck].mixOnly) {
             sdj_set_playing(h, Int32(deck), false)
             decks[deck] = DeckState(status: .loading, key: key, title: title)
         }
@@ -197,13 +216,85 @@ final class DJModel: ObservableObject {
                 store.save(song)
                 setJob(MacJob(id: key, title: title, stage: "完成，已加入曲庫", progress: 1, done: true))
                 refreshLibrary()
-                if let deck, decks[deck].key == key { load(song, to: deck) }
+                if let deck { stemsArrived(deck, song) }
                 pollMacLyrics(key: key, macId: macId)
             } catch {
                 setJob(MacJob(id: key, title: title, stage: "失敗", progress: 0, error: error.localizedDescription))
                 if let deck, decks[deck].key == key { decks[deck].status = .error(error.localizedDescription) }
             }
         }
+    }
+
+    // MARK: - original first
+
+    /// Decodes the picked file and puts it on the deck as one track (cached as mix.wav).
+    private func playMix(deck: Int, file: URL, key: String, title: String) {
+        let d = Int32(deck)
+        sdj_set_playing(h, d, false)
+        var s = DeckState(status: .loading, key: key, title: title)
+        s.keylock = decks[deck].keylock
+        s.source = file
+        decks[deck] = s
+        let mix = store.mixURL(key)
+        let store = self.store
+        let handle = h
+        Task.detached(priority: .userInitiated) {
+            var err: String?
+            do {
+                if !FileManager.default.fileExists(atPath: mix.path) {
+                    let a = try LocalSeparator.decode(file)
+                    try SongStore.writeWav(left: a.left, right: a.right, sampleRate: 44_100, to: mix)
+                }
+                err = [mix.path].withCStrings { sdj_load_stems(handle, d, $0, 1).map { String(cString: $0) } }
+            } catch {
+                err = error.localizedDescription
+            }
+            let beats = err == nil ? store.beats(key, source: mix) : nil
+            await MainActor.run { [weak self] in
+                guard let self, self.decks[deck].key == key else { return }
+                if let err { self.decks[deck].status = .error(err); return }
+                for st in 0..<6 {
+                    sdj_set_stem_mute(handle, d, Int32(st), false)
+                    sdj_set_stem_solo(handle, d, Int32(st), false)
+                }
+                sdj_set_rate(handle, d, 1)
+                sdj_set_sync(handle, d, false)
+                sdj_set_keylock(handle, d, self.decks[deck].keylock)
+                if let b = beats { b.beats.withUnsafeBufferPointer { sdj_set_beat_grid(handle, d, $0.baseAddress, Int32($0.count), Int32(b.downbeat)) } }
+                self.decks[deck].status = .ready
+                self.decks[deck].mixOnly = true
+                self.decks[deck].stems = 1
+                self.decks[deck].beats = beats?.beats ?? []
+                self.decks[deck].downbeat = beats?.downbeat ?? 0
+                self.fetchLrcLib(deck: deck, key: key, title: title)
+            }
+        }
+    }
+
+    /// 「分軌」 on a deck playing the original.
+    func separateDeck(_ deck: Int) {
+        let s = decks[deck]
+        guard let key = s.key, let file = s.source else { return }
+        decks[deck].sepError = nil
+        separate(file: file, key: key, title: s.title, deck: deck)
+    }
+
+    private func stemsArrived(_ deck: Int, _ song: Song) {
+        guard decks[deck].key == song.key else { return }
+        if !decks[deck].mixOnly { load(song, to: deck); return }
+        if decks[deck].playing { decks[deck].stemsReady = true }
+        else { load(song, to: deck, resumeAt: decks[deck].position, resume: false) }
+    }
+
+    private func separationFailed(_ deck: Int, _ key: String, _ message: String) {
+        guard decks[deck].key == key else { return }
+        if decks[deck].mixOnly { decks[deck].sepError = message } else { decks[deck].status = .error(message) }
+    }
+
+    /// Swap the original for the stems at the same place.
+    func switchToStems(_ deck: Int) {
+        guard let key = decks[deck].key, let song = songs.first(where: { $0.key == key }) else { return }
+        load(song, to: deck, resumeAt: decks[deck].position, resume: decks[deck].playing)
     }
 
     private func setJob(_ j: MacJob) {
@@ -264,13 +355,18 @@ final class DJModel: ObservableObject {
 
     // MARK: - decks
 
-    func load(_ song: Song, to deck: Int) {
+    func load(_ song: Song, to deck: Int, resumeAt: Double? = nil, resume: Bool = false) {
         let d = Int32(deck)
-        sdj_set_playing(h, d, false)
-        var s = DeckState(status: .loading, key: song.key, title: song.title)
-        s.keylock = decks[deck].keylock
-        s.stems = song.stems
-        decks[deck] = s
+        let keepTempo: Float = resumeAt != nil ? decks[deck].tempo : 1
+        let keepLyrics = resumeAt != nil ? decks[deck].lyrics : nil
+        let t0 = Date()
+        if resumeAt == nil {
+            sdj_set_playing(h, d, false)
+            var s = DeckState(status: .loading, key: song.key, title: song.title)
+            s.keylock = decks[deck].keylock
+            s.stems = song.stems
+            decks[deck] = s
+        }
         let paths = store.stemURLs(song.key).map(\.path)
         let store = self.store
         let handle = h
@@ -289,20 +385,33 @@ final class DJModel: ObservableObject {
                     sdj_set_stem_mute(handle, d, Int32(st), false)
                     sdj_set_stem_solo(handle, d, Int32(st), false)
                 }
-                sdj_set_rate(handle, d, 1)
+                sdj_set_rate(handle, d, keepTempo)
                 sdj_set_sync(handle, d, false)
                 sdj_set_keylock(handle, d, self.decks[deck].keylock)
                 if let b = beats { b.beats.withUnsafeBufferPointer { sdj_set_beat_grid(handle, d, $0.baseAddress, Int32($0.count), Int32(b.downbeat)) } }
+                if let at = resumeAt {
+                    // Where the original would be by now (the load took a moment).
+                    let elapsed = resume ? Date().timeIntervalSince(t0) * Double(keepTempo) : 0
+                    sdj_seek(handle, d, at + elapsed)
+                    if resume { sdj_set_playing(handle, d, true) }
+                }
                 self.decks[deck].status = .ready
+                self.decks[deck].mixOnly = false
+                self.decks[deck].stemsReady = false
+                self.decks[deck].stems = song.stems
+                self.decks[deck].tempo = keepTempo
+                self.decks[deck].sync = false
+                self.decks[deck].muted = [Bool](repeating: false, count: 6)
+                self.decks[deck].solo = [Bool](repeating: false, count: 6)
                 self.decks[deck].beats = beats?.beats ?? []
                 self.decks[deck].downbeat = beats?.downbeat ?? 0
-                self.decks[deck].lyrics = lyrics
+                self.decks[deck].lyrics = lyrics ?? keepLyrics
                 if let bpm = beats?.bpm, var song2 = self.songs.first(where: { $0.key == song.key }), song2.bpm == nil {
                     song2.bpm = bpm
                     self.store.save(song2)
                     self.refreshLibrary()
                 }
-                if lyrics == nil { self.fetchLrcLib(deck: deck, key: song.key, title: song.title) }
+                if lyrics == nil && keepLyrics == nil { self.fetchLrcLib(deck: deck, key: song.key, title: song.title) }
             }
         }
     }

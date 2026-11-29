@@ -7,6 +7,8 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("分軌") {
+                    Toggle("匯入後自動分軌", isOn: $dj.autoSeparate)
+                    Text("不管開不開，匯入後原曲都可以馬上放；分好會出現「切換到分軌」。").font(.caption).foregroundStyle(Theme.dim)
                     Picker("匯入時用", selection: $dj.useMac) {
                         Text("iPhone · htdemucs 4 軌").tag(false)
                         Text("Mac · BS-RoFormer 6 軌").tag(true)

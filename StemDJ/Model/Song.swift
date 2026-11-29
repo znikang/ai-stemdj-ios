@@ -64,11 +64,12 @@ final class SongStore {
 
     // MARK: beats
 
-    func beats(_ key: String) -> BeatFile? {
-        let url = dir(key).appendingPathComponent("beats.json")
+    /// Beats of the drums stem, or of `source` (the original, before separation).
+    func beats(_ key: String, source: URL? = nil) -> BeatFile? {
+        let url = dir(key).appendingPathComponent(source == nil ? "beats.json" : "beats_mix.json")
         if let d = try? Data(contentsOf: url), let b = try? JSONDecoder().decode(BeatFile.self, from: d) { return b }
         // Not analysed yet: the drums stem (same tracker as Android, ~1 s).
-        guard let drums = stemURLs(key).first?.path else { return nil }
+        guard let drums = source?.path ?? stemURLs(key).first?.path else { return nil }
         let cap = 8192
         var buf = [Double](repeating: 0, count: cap)
         var bpm = 0.0
@@ -78,6 +79,28 @@ final class SongStore {
         let b = BeatFile(bpm: bpm, downbeat: Int(downbeat), beats: Array(buf.prefix(min(n, cap))))
         try? JSONEncoder().encode(b).write(to: url)
         return b
+    }
+
+    /// The decoded original (16-bit WAV) for playing before the stems exist.
+    func mixURL(_ key: String) -> URL { dir(key).appendingPathComponent("mix.wav") }
+
+    static func writeWav(left: [Float], right: [Float], sampleRate: Int, to url: URL) throws {
+        let n = min(left.count, right.count)
+        var data = Data(capacity: 44 + n * 4)
+        func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8)); u32(UInt32(36 + n * 4))
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); u32(16); u16(1); u16(2)
+        u32(UInt32(sampleRate)); u32(UInt32(sampleRate * 4)); u16(4); u16(16)
+        data.append(contentsOf: Array("data".utf8)); u32(UInt32(n * 4))
+        var pcm = [Int16](repeating: 0, count: n * 2)
+        for i in 0..<n {
+            pcm[2 * i] = Int16(max(-1, min(1, left[i])) * 32767)
+            pcm[2 * i + 1] = Int16(max(-1, min(1, right[i])) * 32767)
+        }
+        pcm.withUnsafeBytes { data.append(contentsOf: $0) }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
     }
 
     // MARK: ids

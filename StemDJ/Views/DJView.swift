@@ -110,8 +110,12 @@ struct DeckCard: View {
     @ViewBuilder
     private func ready(_ d: DeckState, _ accent: Color) -> some View {
         SeekBar(d: d, accent: accent) { dj.seek(deck, fraction: $0) }.frame(height: 32)
-        HStack(spacing: 6) {
-            ForEach(0..<d.stems, id: \.self) { s in StemPad(deck: deck, stem: s).frame(height: 52) }
+        if d.mixOnly {
+            MixOnlyBar(deck: deck)
+        } else {
+            HStack(spacing: 6) {
+                ForEach(0..<d.stems, id: \.self) { s in StemPad(deck: deck, stem: s).frame(height: 52) }
+            }
         }
         HStack(spacing: 10) {
             Button { dj.cue(deck) } label: {
@@ -152,6 +156,42 @@ struct DeckCard: View {
             Image(systemName: "speaker.wave.2").foregroundStyle(Theme.dim)
             Slider(value: Binding(get: { d.volume }, set: { dj.setVolume(deck, $0) }), in: 0...1).frame(width: 90)
         }
+    }
+}
+
+/// In place of the stem pads while the deck plays the original file.
+struct MixOnlyBar: View {
+    @EnvironmentObject var dj: DJModel
+    let deck: Int
+
+    var body: some View {
+        let d = dj.decks[deck]
+        let job = dj.jobs.first { $0.id == d.key && !$0.done && $0.error == nil }
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("原曲（還沒分軌）").font(.subheadline.weight(.semibold))
+                if d.stemsReady {
+                    Text("分軌好了").font(.caption).foregroundStyle(Theme.dim)
+                } else if let job {
+                    Text("\(job.stage) \(Int(job.progress * 100))%").font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
+                    ProgressView(value: job.progress).tint(Theme.deck[deck])
+                } else if let e = d.sepError {
+                    Text("分軌失敗：\(e)").font(.caption).foregroundStyle(.red).lineLimit(2)
+                } else {
+                    Text("可以直接放；要用分軌鍵再按「分軌」").font(.caption).foregroundStyle(Theme.dim)
+                }
+            }
+            Spacer()
+            if d.stemsReady {
+                Button("切換到分軌") { dj.switchToStems(deck) }
+                    .buttonStyle(.borderedProminent).tint(Theme.deck[deck]).foregroundStyle(Theme.ink)
+            } else if job == nil {
+                Button("分軌") { dj.separateDeck(deck) }.buttonStyle(.bordered)
+            }
+        }
+        .padding(10)
+        .frame(minHeight: 52)
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.outline))
     }
 }
 
