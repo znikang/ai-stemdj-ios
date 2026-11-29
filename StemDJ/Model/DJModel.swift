@@ -192,7 +192,8 @@ final class DJModel: ObservableObject {
                     self?.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
                 }
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
-                let song = Song(key: key, title: title, engine: "mac")
+                var song = Song(key: key, title: title, engine: "mac")
+                song.macId = macId
                 store.save(song)
                 setJob(MacJob(id: key, title: title, stage: "完成，已加入曲庫", progress: 1, done: true))
                 refreshLibrary()
@@ -207,6 +208,55 @@ final class DJModel: ObservableObject {
 
     private func setJob(_ j: MacJob) {
         if let i = jobs.firstIndex(where: { $0.id == j.id }) { jobs[i] = j } else { jobs.insert(j, at: 0) }
+    }
+
+    // MARK: - the Mac's library (download without uploading)
+
+    @Published private(set) var macSongs: [MacSong] = []
+    @Published private(set) var macSongsStatus = ""
+
+    /// Mac ids of songs already on this iPhone.
+    var onPhone: Set<String> { Set(songs.compactMap { $0.macId }) }
+
+    func refreshMacSongs() {
+        macSongsStatus = "讀取 Mac 曲庫…"
+        Task {
+            do {
+                macSongs = try await mac.listSongs()
+                macSongsStatus = macSongs.isEmpty ? "Mac 的曲庫是空的（把歌拖進 Mac 版 StemDJ）" : ""
+            } catch {
+                macSongsStatus = "讀不到 Mac 曲庫：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    func downloadFromMac(_ s: MacSong) {
+        // Same key as the Mac (it's the file hash): a song is never in the library twice.
+        let key = s.id
+        setJob(MacJob(id: key, title: s.title, stage: "準備下載", progress: 0))
+        Task {
+            do {
+                try await mac.download(id: s.id, outDir: store.dir(key)) { [weak self] stage, p in
+                    self?.setJob(MacJob(id: key, title: s.title, stage: stage, progress: p))
+                }
+                var song = Song(key: key, title: s.title, engine: "mac")
+                song.bpm = s.bpm
+                song.macId = s.id
+                store.save(song)
+                setJob(MacJob(id: key, title: s.title, stage: "已下載到 iPhone 曲庫", progress: 1, done: true))
+                refreshLibrary()
+                pollMacLyrics(key: key, macId: s.id)
+            } catch {
+                setJob(MacJob(id: key, title: s.title, stage: "失敗", progress: 0, error: error.localizedDescription))
+            }
+        }
+    }
+
+    func requestMacSeparate(_ s: MacSong) {
+        Task {
+            try? await mac.requestSeparate(id: s.id)
+            refreshMacSongs()
+        }
     }
 
     @Published var message: String?

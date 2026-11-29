@@ -11,6 +11,20 @@ struct MacService: Identifiable, Equatable {
     var id: String { name }
 }
 
+/// A song in the Mac's own library (GET /songs).
+struct MacSong: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var status: String
+    var progress: Double
+    var duration: Double
+    var bpm: Double?
+    var lyrics: String
+    var addedAt: Date
+    var error: String?
+    var done: Bool { status == "done" }
+}
+
 enum MacError: LocalizedError {
     case notPaired, server(String), http(Int), bad
     var errorDescription: String? {
@@ -178,6 +192,42 @@ final class MacClient: ObservableObject {
             try await Task.sleep(nanoseconds: 1_500_000_000)
         }
 
+        try await downloadStems(mac, id: id, stems: stems, outDir: outDir, onStage: onStage)
+        return id
+    }
+
+    /// The Mac's library: everything dragged into StemDJ for Mac (separated or not).
+    func listSongs() async throws -> [MacSong] {
+        guard let mac = pairedAddress() else { throw MacError.notPaired }
+        let (d, resp) = try await session.data(for: request(URL(string: "http://\(mac.host):\(mac.port)/songs")!, "GET"))
+        guard (resp as? HTTPURLResponse)?.statusCode == 200,
+              let a = try JSONSerialization.jsonObject(with: d) as? [[String: Any]] else {
+            throw MacError.http((resp as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        return a.compactMap { o in
+            guard let id = o["id"] as? String else { return nil }
+            return MacSong(id: id, title: o["title"] as? String ?? id, status: o["status"] as? String ?? "",
+                           progress: o["progress"] as? Double ?? 0, duration: o["duration"] as? Double ?? 0,
+                           bpm: o["bpm"] as? Double, lyrics: o["lyrics"] as? String ?? "",
+                           addedAt: Date(timeIntervalSince1970: o["addedAt"] as? Double ?? 0), error: o["error"] as? String)
+        }.sorted { $0.addedAt > $1.addedAt }
+    }
+
+    /// Downloads a song the Mac already separated (no upload).
+    func download(id: String, outDir: URL, onStage: @escaping @MainActor (String, Double) -> Void) async throws {
+        guard let mac = pairedAddress() else { throw MacError.notPaired }
+        let o = try await json(mac, "GET", "/jobs/\(id)")
+        guard o["status"] as? String == "done" else { throw MacError.server("Mac 還沒分完這首") }
+        try await downloadStems(mac, id: id, stems: o["stems"] as? [String] ?? kStemNames, outDir: outDir, onStage: onStage)
+    }
+
+    func requestSeparate(id: String) async throws {
+        guard let mac = pairedAddress() else { throw MacError.notPaired }
+        _ = try await json(mac, "POST", "/songs/\(id)/separate", body: Data("{}".utf8))
+    }
+
+    private func downloadStems(_ mac: MacService, id: String, stems: [String], outDir: URL,
+                               onStage: @escaping @MainActor (String, Double) -> Void) async throws {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         for (i, name) in stems.enumerated() {
             onStage("下載分軌", Double(i) / Double(stems.count))
@@ -187,8 +237,8 @@ final class MacClient: ObservableObject {
             try? FileManager.default.removeItem(at: dest)
             try FileManager.default.moveItem(at: tmp, to: dest)
         }
+        try? id.write(to: outDir.appendingPathComponent("mac_id"), atomically: true, encoding: .utf8)
         onStage("完成", 1)
-        return id
     }
 
     enum LyricsResult { case ready(Data), pending, none, offline }

@@ -14,6 +14,8 @@ struct Song: Codable, Identifiable, Equatable {
     var bpm: Double?
     /// "mac" (BS-RoFormer, 6 stems) or "iphone" (htdemucs, 4 stems). nil = mac.
     var engine: String?
+    /// Job id on the Mac (for lyrics / "already on this iPhone").
+    var macId: String?
     var id: String { key }
     var stems: Int { engine == "iphone" ? 4 : 6 }
     var engineLabel: String { engine == "iphone" ? "iPhone · 4 軌" : "Mac · 6 軌" }
