@@ -2,12 +2,11 @@ import AVFoundation
 import Foundation
 import WhisperKit
 
-/// Word-timed lyrics on the iPhone, the same steps as the Mac app:
-///   1. title (file name) -> LRCLIB
-///   2. WhisperKit on the separated vocals -> what is sung, word timestamps
-///   3. LRCLIB text aligned to what was heard ("aligned"): live or edited
-///      versions line up because the timing comes from this recording
-///   4. nothing found / wrong song: the recognised text itself ("whisper")
+/// Word-timed lyrics on the iPhone:
+///   - lyrics the user searched for and picked (LRCLIB, only on 搜尋) are
+///     aligned to what WhisperKit hears in the separated vocals, word by word
+///   - with none, the recognised text itself ("whisper")
+/// Nothing is looked up automatically (App Store build).
 final class LyricsService: @unchecked Sendable {
     /// large-v3 turbo, ~630 MB: the size argmax recommends for recent iPhones
     /// (the Mac uses the full large-v3). Downloaded on first use.
@@ -22,24 +21,20 @@ final class LyricsService: @unchecked Sendable {
         return d
     }
 
-    /// `audio`: the vocals stem (best) or the full mix.
+    /// `audio`: the vocals stem (best) or the full mix. No lyrics to go by:
+    /// writes down what is sung.
     func makeLyrics(title: String, audio: URL, status: @escaping (String) -> Void) async -> SongLyrics? {
         let samples: [Float]
         do { samples = try Self.mono16k(audio) } catch { status("讀不了音檔：\(error.localizedDescription)"); return nil }
         let tags = SongTags.fromFileTitle(title, duration: Double(samples.count) / 16_000)
-        status("找歌詞（LRCLIB）…")
-        var hit = await LrcLib.find(tags)
-
         let heard: [(text: String, words: [HeardWord])]
         do {
-            heard = try await transcribe(samples, language: hit.map { Self.language(of: lyricsText($0)) } ?? nil, status: status)
+            heard = try await transcribe(samples, language: nil, status: status)
         } catch {
             status("Whisper 失敗：\(error.localizedDescription)")
             heard = []
         }
-        let heardText = heard.map(\.text).joined(separator: " ")
-        if let h = hit, !heard.isEmpty, LyricsAligner.similarity(lyricsText(h), heardText) < 0.2 { hit = nil }
-        return Self.combine(hit: hit, heard: heard, tags: tags)
+        return Self.combine(hit: nil, heard: heard, tags: tags)
     }
 
     /// LRCLIB text + what Whisper heard -> the best lyrics we can make.

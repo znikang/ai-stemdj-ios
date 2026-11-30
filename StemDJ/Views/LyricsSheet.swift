@@ -63,7 +63,7 @@ struct LyricsSheet: View {
                     }
                 } else if d.lyrics == nil {
                     Section {
-                        Text(d.lyricsStatus.isEmpty ? "還沒有歌詞" : d.lyricsStatus).foregroundStyle(Theme.dim)
+                        Text(d.lyricsStatus.isEmpty ? "還沒有歌詞。在下面搜尋歌名，或讓 iPhone 聽人聲寫出歌詞。" : d.lyricsStatus).foregroundStyle(Theme.dim)
                         timingButton(d)
                     }
                 }
@@ -118,7 +118,8 @@ struct LyricsSheet: View {
             Button {
                 dj.timeLyrics(key: key, title: d.title)
             } label: {
-                Label(d.mixOnly ? "用原曲聽寫對時間（分軌後更準）" : "iPhone 自動對時間（Whisper 聽人聲）", systemImage: "waveform")
+                Label(d.lyrics == nil ? (d.mixOnly ? "iPhone 聽寫歌詞（分軌後更準）" : "iPhone 聽寫歌詞（Whisper 聽人聲）")
+                      : (d.mixOnly ? "用原曲聽寫對時間（分軌後更準）" : "iPhone 自動對時間（Whisper 聽人聲）"), systemImage: "waveform")
             }
         }
     }

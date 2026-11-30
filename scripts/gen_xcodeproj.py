@@ -203,7 +203,7 @@ target_cfg = {
     "OTHER_LDFLAGS": ["$(inherited)", "-framework", "CoreML", "-lc++"],
     "INFOPLIST_FILE": f"{SRC}/Info.plist",
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks"],
-    "MARKETING_VERSION": "0.1",
+    "MARKETING_VERSION": "1.0",
     "PRODUCT_BUNDLE_IDENTIFIER": "com.znikang.stemdj",
     "PRODUCT_NAME": "$(TARGET_NAME)",
     "STEMDJ_COMMIT": "local",

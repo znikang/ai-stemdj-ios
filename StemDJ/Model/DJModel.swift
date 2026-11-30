@@ -347,7 +347,6 @@ final class DJModel: ObservableObject {
                 self.decks[deck].stems = 1
                 self.decks[deck].beats = beats?.beats ?? []
                 self.decks[deck].downbeat = beats?.downbeat ?? 0
-                self.fetchLrcLib(deck: deck, key: key, title: title)
             }
         }
     }
@@ -519,7 +518,6 @@ final class DJModel: ObservableObject {
                     self.store.save(song2)
                     self.refreshLibrary()
                 }
-                if lyrics == nil && keepLyrics == nil { self.fetchLrcLib(deck: deck, key: song.key, title: song.title) }
             }
         }
     }
@@ -622,21 +620,8 @@ final class DJModel: ObservableObject {
 
     // MARK: - lyrics
 
-    private func fetchLrcLib(deck: Int, key: String, title: String) {
-        decks[deck].lyricsStatus = "搜尋歌詞中…"
-        let duration = decks[deck].duration
-        Task {
-            let l = await LrcLib.find(fileTitle: title, duration: duration)
-            guard decks[deck].key == key else { return }
-            if let l {
-                try? JSONEncoder().encode(l).write(to: store.dir(key).appendingPathComponent("lyrics.json"))
-                decks[deck].lyrics = l
-                decks[deck].lyricsStatus = ""
-            } else {
-                decks[deck].lyricsStatus = "找不到歌詞"
-            }
-        }
-    }
+    // Lyrics are looked up only when the user taps 搜尋 in the lyrics sheet
+    // (App Store build): nothing is fetched automatically on load.
 
     // MARK: - lyrics on the iPhone (Whisper) and by hand
 
@@ -661,8 +646,9 @@ final class DJModel: ObservableObject {
         }
     }
 
-    /// Word timing from this recording: aligns the current lyrics (or finds some)
-    /// with Whisper on the vocals stem (the mix if not separated yet).
+    /// Word timing from this recording: aligns the current lyrics (or, with none,
+    /// writes down what is sung) with Whisper on the vocals stem (the mix if not
+    /// separated yet).
     func timeLyrics(key: String, title: String) {
         guard !lyricsBusy.contains(key), let audio = vocalsOrMix(key) else { return }
         lyricsBusy.insert(key)
@@ -681,7 +667,7 @@ final class DJModel: ObservableObject {
                 result = await Task.detached { await service.makeLyrics(title: title, audio: audio, status: status) }.value
             }
             lyricsBusy.remove(key)
-            if let r = result { saveLyrics(key, r) } else { setLyricsStatus(key, current == nil ? "找不到歌詞，人聲也聽不出字" : "") }
+            if let r = result { saveLyrics(key, r) } else { setLyricsStatus(key, current == nil ? "人聲聽不出字，請用搜尋找歌詞" : "") }
         }
     }
 
