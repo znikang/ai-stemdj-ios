@@ -1,11 +1,26 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// iPhone (portrait): Deck A and Deck B stacked, crossfader at the bottom.
+/// iPhone portrait: Deck A and Deck B stacked, crossfader at the bottom.
+/// Landscape: side by side like the unfolded Android app (DJLandscape).
 struct DJView: View {
     @EnvironmentObject var dj: DJModel
+    @Environment(\.verticalSizeClass) private var vsc
 
     var body: some View {
+        Group {
+            if vsc == .compact {
+                DJLandscape()
+            } else {
+                portrait
+            }
+        }
+        // Landscape is the performance view: the whole screen for the decks
+        // (turn the phone upright for the other tabs).
+        .toolbar(vsc == .compact ? .hidden : .visible, for: .tabBar)
+    }
+
+    private var portrait: some View {
         VStack(spacing: 8) {
             LyricsStrip()
             ScrollView {

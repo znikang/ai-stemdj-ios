@@ -594,6 +594,18 @@ final class DJModel: ObservableObject {
         sdj_set_sync(h, Int32(deck), on)
     }
 
+    // Jog wheel: scratch (the record follows the hand) or nudge (bend the tempo a little).
+    func scratchStart(_ deck: Int) {
+        sdj_set_scratch_velocity(h, Int32(deck), 0)
+        sdj_set_scratch(h, Int32(deck), true)
+    }
+
+    func scratchVelocity(_ deck: Int, _ v: Float) { sdj_set_scratch_velocity(h, Int32(deck), v) }
+
+    func scratchEnd(_ deck: Int) { sdj_set_scratch(h, Int32(deck), false) }
+
+    func bend(_ deck: Int, _ b: Float) { sdj_set_bend(h, Int32(deck), b) }
+
     func setCrossfader(_ x: Float) {
         crossfader = x
         sdj_set_crossfader(h, x)

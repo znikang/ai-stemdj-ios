@@ -118,6 +118,7 @@
 				9BBB18C3E276FD50DAA9CE13,
 			); path = Model; sourceTree = "<group>"; };
 		96BC4218AE3A6AF89796F69B /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		D8C35F5A52926256E6C6272D /* DJLandscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DJLandscape.swift; sourceTree = "<group>"; };
 		3EA423269BA99670AC27F41B /* DJView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DJView.swift; sourceTree = "<group>"; };
 		0555A1E3F9B703A1BA75D1DA /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		B99CC8562FE0538D43DB2C20 /* LyricsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsSheet.swift; sourceTree = "<group>"; };
@@ -127,6 +128,7 @@
 		3E0CC496DD98907DC551D86D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		322CCBE96AAF5AB9A87B4D1F = {isa = PBXGroup; children = (
 				96BC4218AE3A6AF89796F69B,
+				D8C35F5A52926256E6C6272D,
 				3EA423269BA99670AC27F41B,
 				0555A1E3F9B703A1BA75D1DA,
 				B99CC8562FE0538D43DB2C20,
@@ -156,6 +158,7 @@
 		4D26DFD34982FD907D54DAA0 /* Lyrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB23F8225A9A9F3264598BB8; };
 		68E8508812C17DE14A8A7E6C /* Song.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BBB18C3E276FD50DAA9CE13; };
 		EA489D60B6932FCD87E02259 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BC4218AE3A6AF89796F69B; };
+		EFE0223F314257A805AFC4CD /* DJLandscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8C35F5A52926256E6C6272D; };
 		EA365E6C17677AFC43B51FA9 /* DJView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EA423269BA99670AC27F41B; };
 		CC369D4A57279C931588696A /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0555A1E3F9B703A1BA75D1DA; };
 		7C9E879A6F74391AA11AEB9F /* LyricsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B99CC8562FE0538D43DB2C20; };
@@ -204,6 +207,7 @@
 				4D26DFD34982FD907D54DAA0,
 				68E8508812C17DE14A8A7E6C,
 				EA489D60B6932FCD87E02259,
+				EFE0223F314257A805AFC4CD,
 				EA365E6C17677AFC43B51FA9,
 				CC369D4A57279C931588696A,
 				7C9E879A6F74391AA11AEB9F,
