@@ -11,15 +11,23 @@ struct LyricsSheet: View {
     @State private var line = ""
     @State private var hits: [LrcHit]?
     @State private var searching = false
+    /// 「換一個版本」: the search instead of the lyrics (like Android).
+    @State private var searchMode = false
 
     var body: some View {
         let d = dj.decks[deck]
         NavigationStack {
             List {
-                if let l = d.lyrics {
+                if let l = d.lyrics, !searchMode {
                     Section {
                         LabeledContent("來源", value: l.sourceLabel)
                         if !l.trackName.isEmpty { LabeledContent("歌曲", value: "\(l.trackName) · \(l.artistName)") }
+                        Button {
+                            hits = nil
+                            searchMode = true
+                        } label: {
+                            Label("換一個版本（搜尋其他歌詞）", systemImage: "magnifyingglass")
+                        }
                         HStack {
                             Text(String(format: "時間微調 %+.1f 秒", Double(l.offsetMs ?? 0) / 1000)).monospacedDigit()
                             Spacer()
@@ -54,13 +62,17 @@ struct LyricsSheet: View {
                             }
                         }
                     }
-                } else {
+                } else if d.lyrics == nil {
                     Section {
                         Text(d.lyricsStatus.isEmpty ? "還沒有歌詞" : d.lyricsStatus).foregroundStyle(Theme.dim)
                         timingButton(d)
                     }
                 }
+                if searchMode || d.lyrics == nil {
                 Section("搜尋歌詞（LRCLIB）") {
+                    if d.lyrics != nil {
+                        Button { searchMode = false } label: { Label("回到目前的歌詞", systemImage: "chevron.left") }
+                    }
                     TextField("歌名", text: $title)
                     TextField("歌手（可以空白）", text: $artist)
                     Button(searching ? "搜尋中…" : "搜尋") {
@@ -75,6 +87,7 @@ struct LyricsSheet: View {
                         ForEach(hits, id: \.id) { h in
                             Button {
                                 dj.pickLyrics(deck, h)
+                                searchMode = false
                                 dismiss()
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -86,6 +99,7 @@ struct LyricsSheet: View {
                             }
                         }
                     }
+                }
                 }
             }
             .navigationTitle("歌詞 · \(deck == 0 ? "A" : "B")")
