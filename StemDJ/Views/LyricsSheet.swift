@@ -8,7 +8,6 @@ struct LyricsSheet: View {
     let deck: Int
     @State private var title = ""
     @State private var artist = ""
-    @State private var line = ""
     @State private var hits: [LrcHit]?
     @State private var searching = false
     /// 「換一個版本」: the search instead of the lyrics (like Android).
@@ -78,10 +77,6 @@ struct LyricsSheet: View {
                     Button(searching ? "搜尋中…" : "搜尋") {
                         run { await dj.searchLyrics(title: title, artist: artist, duration: d.duration) }
                     }.disabled(title.isEmpty || searching)
-                    TextField("不知道歌名？打一句聽到的歌詞", text: $line)
-                    Button("用歌詞找歌") {
-                        run { await dj.searchLyrics(line: line, duration: d.duration) }
-                    }.disabled(line.isEmpty || searching)
                     if let hits {
                         if hits.isEmpty { Text("沒找到。試試只填歌名，或換成原文歌名。").foregroundStyle(Theme.dim) }
                         ForEach(hits, id: \.id) { h in

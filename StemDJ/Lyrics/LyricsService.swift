@@ -7,8 +7,7 @@ import WhisperKit
 ///   2. WhisperKit on the separated vocals -> what is sung, word timestamps
 ///   3. LRCLIB text aligned to what was heard ("aligned"): live or edited
 ///      versions line up because the timing comes from this recording
-///   4. nothing found / wrong song: search Genius with heard lines -> LRCLIB
-///   5. still nothing: the recognised text itself ("whisper")
+///   4. nothing found / wrong song: the recognised text itself ("whisper")
 final class LyricsService: @unchecked Sendable {
     /// large-v3 turbo, ~630 MB: the size argmax recommends for recent iPhones
     /// (the Mac uses the full large-v3). Downloaded on first use.
@@ -40,10 +39,6 @@ final class LyricsService: @unchecked Sendable {
         }
         let heardText = heard.map(\.text).joined(separator: " ")
         if let h = hit, !heard.isEmpty, LyricsAligner.similarity(lyricsText(h), heardText) < 0.2 { hit = nil }
-        if hit == nil, !heard.isEmpty {
-            status("用聽到的歌詞反查歌名…")
-            hit = await reverseLookup(heard: heard, heardText: heardText, duration: tags.duration)
-        }
         return Self.combine(hit: hit, heard: heard, tags: tags)
     }
 
@@ -163,53 +158,8 @@ final class LyricsService: @unchecked Sendable {
         return out
     }
 
-    // MARK: - reverse lookup
-
     func lyricsText(_ h: LrcHit) -> String {
         if let s = h.synced { return parseLRC(s).map(\.1).joined(separator: " ") }
         return h.plain ?? ""
-    }
-
-    func reverseLookup(heard: [(text: String, words: [HeardWord])], heardText: String, duration: Double) async -> LrcHit? {
-        // A distinctive snippet: a few lines from the first third, skipping very short ones.
-        let lines = heard.map(\.text).filter { $0.count >= 4 }
-        let start = min(lines.count / 3, max(0, lines.count - 3))
-        let snippets = [lines.dropFirst(start).prefix(2).joined(separator: " "), lines.prefix(2).joined(separator: " ")]
-            .filter { !$0.isEmpty }
-        var candidates: [LrcHit] = []
-        var tried = Set<String>()
-        for s in snippets {
-            for (title, artist) in await geniusSearch(String(s.prefix(60))).prefix(4) where tried.insert("\(title)|\(artist)").inserted {
-                candidates += await LrcLib.search(title: title, artist: artist)
-            }
-        }
-        // Keep the candidate whose lyrics best contain what was heard.
-        let scored = LrcLib.rank(candidates, duration: duration)
-            .map { ($0, LyricsAligner.similarity(heardText, lyricsText($0))) }
-            .sorted { $0.1 > $1.1 }
-        guard let best = scored.first, best.1 >= 0.35 else { return nil }
-        return best.0
-    }
-
-    /// Genius search matches lyric snippets; only title and artist are used.
-    /// With a token: the official API. Without: the lyric search genius.com's
-    /// own site uses (no key, unofficial, may change).
-    func geniusSearch(_ q: String) async -> [(String, String)] {
-        let token = UserDefaults.standard.string(forKey: "geniusToken") ?? ""
-        var c = URLComponents(string: token.isEmpty ? "https://genius.com/api/search/lyric" : "https://api.genius.com/search")!
-        c.queryItems = [URLQueryItem(name: "q", value: q)]
-        var req = URLRequest(url: c.url!, timeoutInterval: 15)
-        if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        req.setValue("StemDJ-iOS (https://github.com/znikang/ai-stemdj-ios)", forHTTPHeaderField: "User-Agent")
-        guard let result = try? await URLSession.shared.data(for: req),
-              let o = try? JSONSerialization.jsonObject(with: result.0) as? [String: Any],
-              let resp = o["response"] as? [String: Any] else { return [] }
-        let hits = (resp["hits"] as? [[String: Any]])
-            ?? (resp["sections"] as? [[String: Any]])?.flatMap { ($0["hits"] as? [[String: Any]]) ?? [] } ?? []
-        return hits.compactMap { h in
-            guard let r = h["result"] as? [String: Any], let title = r["title"] as? String else { return nil }
-            let artist = (r["primary_artist"] as? [String: Any])?["name"] as? String ?? ""
-            return (title, artist)
-        }
     }
 }

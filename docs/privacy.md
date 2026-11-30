@@ -19,7 +19,6 @@ StemDJ 是一個在 iPhone 上播放、分軌與混音你自己音樂檔的 App�
 
 ## 會連線的情況（只送出必要內容）
 - **找歌詞（LRCLIB，lrclib.net）**：送出歌名、歌手和歌曲長度，取回歌詞。
-- **用一句歌詞找歌（Genius，genius.com）**：只有你使用這個功能時，送出你輸入或聽到的那句歌詞，取回可能的歌名和歌手。
 - **下載模型**：第一次使用 iPhone 分軌或 iPhone 對歌詞時間時，從 GitHub 和 Hugging Face 下載模型檔。
 - **連你自己的 Mac（選用）**：如果你和自己的 Mac 配對，歌曲會經由同一個 Wi‑Fi（區域網路）送到你的 Mac 分軌，再傳回 iPhone；不經過網際網路，也不經過我們。
 
@@ -45,6 +44,6 @@ StemDJ plays, separates and mixes your own music files on your iPhone. We do not
 
 - No account, no ads, no analytics, no tracking.
 - Your songs, stems, lyrics and settings stay in the app's own storage on your iPhone. Separation, beat analysis and lyric timing run on the device.
-- The app connects only to: LRCLIB (song title, artist and length, to fetch lyrics); Genius (only when you search by a lyric line, the line you typed); GitHub and Hugging Face (to download models the first time); and, if you pair it, your own Mac on the same Wi‑Fi (songs are sent over the local network to your Mac and back, never to us).
+- The app connects only to: LRCLIB (song title, artist and length, to fetch lyrics); GitHub and Hugging Face (to download models the first time); and, if you pair it, your own Mac on the same Wi‑Fi (songs are sent over the local network to your Mac and back, never to us).
 - Local network permission is used only to find your own Mac. The app does not use the microphone, camera, location, contacts or photos.
 - Questions: <https://github.com/znikang/ai-stemdj-ios/issues>

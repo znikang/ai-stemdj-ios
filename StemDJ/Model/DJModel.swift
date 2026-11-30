@@ -712,14 +712,6 @@ final class DJModel: ObservableObject {
         return LrcLib.rank(hits, duration: duration)
     }
 
-    /// "I only know a line": Genius finds the song, LRCLIB has the lyrics.
-    func searchLyrics(line: String, duration: Double) async -> [LrcHit] {
-        var hits: [LrcHit] = []
-        for (t, a) in await lyricsService.geniusSearch(line).prefix(5) { hits += await LrcLib.search(title: t, artist: a) }
-        var seen = Set<Int>()
-        return LrcLib.rank(hits.filter { seen.insert($0.id).inserted }, duration: duration)
-    }
-
     /// Picked by hand. With the vocals at hand, also time it word by word.
     func pickLyrics(_ deck: Int, _ hit: LrcHit) {
         guard let key = decks[deck].key else { return }
