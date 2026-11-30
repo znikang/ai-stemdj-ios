@@ -22,8 +22,10 @@ FILE_TYPES = {
     ".md": "net.daringfireball.markdown",
     ".txt": "text",
     ".entitlements": "text.plist.entitlements",
+    ".xcprivacy": "text.xml",
 }
 COMPILED = {".swift", ".cpp"}
+RESOURCES = {".xcprivacy"}  # copied into the app (privacy manifest)
 
 
 def oid(*parts):
@@ -60,6 +62,7 @@ for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, SRC)):
 
 objs = []
 sources = []
+resources = []
 for rel, (subdirs, files) in sorted(groups.items()):
     for f in files:
         ext = os.path.splitext(f)[1]
@@ -67,6 +70,8 @@ for rel, (subdirs, files) in sorted(groups.items()):
                      f"lastKnownFileType = {FILE_TYPES[ext]}; path = {q(os.path.basename(f))}; sourceTree = \"<group>\"; }};\n")
         if ext in COMPILED and not f.endswith("Info.plist"):
             sources.append(f)
+        if ext in RESOURCES:
+            resources.append(f)
     children = [oid("group", d) for d in subdirs] + [oid("ref", f) for f in files]
     if rel == SRC and os.path.isdir(os.path.join(ROOT, SRC, "Assets.xcassets")):
         children.append(oid("ref", f"{SRC}/Assets.xcassets"))
@@ -79,6 +84,10 @@ for f in sources:
     extra = ' settings = {COMPILER_FLAGS = "-w"; };' if "/third_party/" in f else ""
     objs.append(f"\t\t{oid('build', f)} /* {os.path.basename(f)} in Sources */ = {{isa = PBXBuildFile; "
                 f"fileRef = {oid('ref', f)};{extra} }};\n")
+
+for f in resources:
+    objs.append(f"\t\t{oid('build', f)} /* {os.path.basename(f)} in Resources */ = {{isa = PBXBuildFile; "
+                f"fileRef = {oid('ref', f)}; }};\n")
 
 # Asset catalog (app icon) as one resource.
 ASSETS = f"{SRC}/Assets.xcassets"
@@ -128,7 +137,8 @@ objs.append(f"\t\t{SRC_PHASE} = {{isa = PBXSourcesBuildPhase; buildActionMask = 
 fw_files = "".join(f"\t\t\t\t{b},\n" for b in [ORT_BUILD] + pkg_builds)
 objs.append(f"\t\t{FW_PHASE} = {{isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (\n{fw_files}\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
-objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n\t\t\t\t{AS_BUILD},\n\t\t\t); "
+res_files = "".join(f"\t\t\t\t{b},\n" for b in [AS_BUILD] + [oid('build', f) for f in resources])
+objs.append(f"\t\t{RES_PHASE} = {{isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (\n{res_files}\t\t\t); "
             f"runOnlyForDeploymentPostprocessing = 0; }};\n")
 
 # Build number = number of git commits, commit id in StemDJCommit: every

@@ -7,6 +7,7 @@
 	objects = {
 
 		312A09D7309DFFA4151C0F2A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		438A4BEA1BE0ED85860D0893 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		DEE93F2AEFB58FFCF5467D87 /* StemDJ-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "StemDJ-Bridging-Header.h"; sourceTree = "<group>"; };
 		26FB4150D940AF9EFC2BAB9C /* StemDJ.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StemDJ.entitlements; sourceTree = "<group>"; };
 		EB4889DFE1520432899D10A8 = {isa = PBXGroup; children = (
@@ -18,6 +19,7 @@
 				33C32FFD8CD93B36D59E09BC,
 				322CCBE96AAF5AB9A87B4D1F,
 				312A09D7309DFFA4151C0F2A,
+				438A4BEA1BE0ED85860D0893,
 				DEE93F2AEFB58FFCF5467D87,
 				26FB4150D940AF9EFC2BAB9C,
 				A9B1367D8F68F60042EF39D1,
@@ -166,6 +168,7 @@
 		60A648518922F980BC8D6D5A /* MiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F297F0C343F82F9BEC01162A; };
 		6E399FE50A18DC6A31DBF908 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9E524FC1D88BA79679466E; };
 		312879BAA8A500B3AA37D77D /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0CC496DD98907DC551D86D; };
+		FF8B14DF1896B59632E63BA9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 438A4BEA1BE0ED85860D0893; };
 		A9B1367D8F68F60042EF39D1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6DD28044AD0341C665B280E2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A9B1367D8F68F60042EF39D1; };
 		814BAFFC784DCE09F9CA0D01 /* onnxruntime.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = onnxruntime.xcframework; path = Vendor/onnxruntime.xcframework; sourceTree = SOURCE_ROOT; };
@@ -222,6 +225,7 @@
 			); runOnlyForDeploymentPostprocessing = 0; };
 		B38B8EFCFFAEB0E290034F10 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				6DD28044AD0341C665B280E2,
+				FF8B14DF1896B59632E63BA9,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		49C11BA815E610530ABB6BAC /* Build number */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; files = (
 			); inputPaths = (
