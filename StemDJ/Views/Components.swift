@@ -140,12 +140,12 @@ struct SeekBar: View {
     }
 }
 
-/// LOOP: 1 beat … 8 bars from the beat nearest the playhead, on the beat grid.
+/// LOOP: 1 beat … 16 bars from the beat nearest the playhead, on the beat grid.
 /// Another size resizes the loop; the lit one again (or ✕) exits.
 struct LoopRow: View {
     @EnvironmentObject var dj: DJModel
     let deck: Int
-    private static let sizes: [(Int, String)] = [(1, "1拍"), (2, "½"), (4, "1"), (8, "2"), (16, "4"), (32, "8")]
+    private static let sizes: [(Int, String)] = [(1, "1拍"), (2, "½"), (4, "1"), (8, "2"), (16, "4"), (32, "8"), (64, "16")]
 
     var body: some View {
         let d = dj.decks[deck]
