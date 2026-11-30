@@ -61,72 +61,6 @@ struct LrcHit {
     var instrumental: Bool
 }
 
-/// https://lrclib.net: free, open lyrics database (time-synced LRC), no key.
-enum LrcLib {
-    static let ua = "StemDJ-iOS (https://github.com/znikang/ai-stemdj-ios)"
-
-    static func get(_ t: SongTags) async -> LrcHit? {
-        guard !t.title.isEmpty, !t.artist.isEmpty else { return nil }
-        var q = [URLQueryItem(name: "track_name", value: t.title), URLQueryItem(name: "artist_name", value: t.artist)]
-        if !t.album.isEmpty { q.append(URLQueryItem(name: "album_name", value: t.album)) }
-        if t.duration > 0 { q.append(URLQueryItem(name: "duration", value: String(Int(t.duration.rounded())))) }
-        guard let data = await fetch("get", q), let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return hit(o)
-    }
-
-    /// q = free text (title/artist; LRCLIB may also match lyric text).
-    static func search(q: String) async -> [LrcHit] {
-        guard let data = await fetch("search", [URLQueryItem(name: "q", value: q)]),
-              let a = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
-        return a.map(hit)
-    }
-
-    static func search(title: String, artist: String) async -> [LrcHit] {
-        var q = [URLQueryItem(name: "track_name", value: title)]
-        if !artist.isEmpty { q.append(URLQueryItem(name: "artist_name", value: artist)) }
-        guard let data = await fetch("search", q),
-              let a = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
-        return a.map(hit)
-    }
-
-    /// Prefers synced lyrics and a length within 4 s of the song.
-    static func rank(_ hits: [LrcHit], duration: Double) -> [LrcHit] {
-        hits.filter { !$0.instrumental && ($0.synced != nil || $0.plain != nil) }
-            .sorted { a, b in
-                func key(_ h: LrcHit) -> (Int, Int, Double) {
-                    let dd = duration > 0 ? abs(h.duration - duration) : 0
-                    return (dd > 4 ? 1 : 0, h.synced == nil ? 1 : 0, dd)
-                }
-                return key(a) < key(b)
-            }
-    }
-
-    static func find(_ t: SongTags) async -> LrcHit? {
-        if let h = await get(t), h.synced != nil || h.plain != nil { return h }
-        var hits = await search(title: t.title, artist: t.artist)
-        if hits.isEmpty, !t.artist.isEmpty { hits = await search(q: "\(t.artist) \(t.title)") }
-        return rank(hits, duration: t.duration).first
-    }
-
-    static func hit(_ o: [String: Any]) -> LrcHit {
-        func str(_ k: String) -> String? { (o[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-        return LrcHit(id: o["id"] as? Int ?? 0, trackName: str("trackName") ?? "", artistName: str("artistName") ?? "",
-                      duration: o["duration"] as? Double ?? Double(o["duration"] as? Int ?? 0),
-                      synced: str("syncedLyrics"), plain: str("plainLyrics"), instrumental: o["instrumental"] as? Bool ?? false)
-    }
-
-    static func fetch(_ endpoint: String, _ q: [URLQueryItem]) async -> Data? {
-        var c = URLComponents(string: "https://lrclib.net/api/\(endpoint)")!
-        c.queryItems = q
-        var req = URLRequest(url: c.url!, timeoutInterval: 15)
-        req.setValue(ua, forHTTPHeaderField: "User-Agent")
-        guard let result = try? await URLSession.shared.data(for: req),
-              (result.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return result.0
-    }
-}
-
-/// LRC "[mm:ss.xx]text" -> (ms, text), sorted.
 func parseLRC(_ lrc: String) -> [(Int, String)] {
     let tag = try! NSRegularExpression(pattern: #"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]"#)
     var out: [(Int, String)] = []
@@ -384,14 +318,6 @@ enum LyricsAligner {
             prev = cur
         }
         return Double(prev[ub.count]) / Double(ua.count)
-    }
-}
-
-extension LrcLib {
-    /// "Artist - Title" (file name) -> LRCLIB lyrics (line timing), or nil.
-    static func find(fileTitle: String, duration: Double) async -> SongLyrics? {
-        guard let h = await find(SongTags.fromFileTitle(fileTitle, duration: duration)) else { return nil }
-        return h.lyrics
     }
 }
 

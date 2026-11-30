@@ -59,7 +59,7 @@ struct LyricsStrip: View {
                         }
                     }
                 } else {
-                    Text(s.lyricsStatus.isEmpty ? "沒有歌詞（點這裡搜尋）" : s.lyricsStatus).font(.caption).foregroundStyle(Theme.dim)
+                    Text(s.lyricsStatus.isEmpty ? "沒有歌詞" : s.lyricsStatus).font(.caption).foregroundStyle(Theme.dim)
                 }
             } else {
                 Text("StemDJ").font(.headline).foregroundStyle(Theme.dim)

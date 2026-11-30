@@ -3,10 +3,10 @@ import Foundation
 import WhisperKit
 
 /// Word-timed lyrics on the iPhone:
-///   - lyrics the user searched for and picked (LRCLIB, only on 搜尋) are
-///     aligned to what WhisperKit hears in the separated vocals, word by word
+///   - lyrics already on the phone (e.g. from the paired Mac) are aligned to
+///     what WhisperKit hears in the separated vocals, word by word
 ///   - with none, the recognised text itself ("whisper")
-/// Nothing is looked up automatically (App Store build).
+/// App Store build: nothing is looked up on the internet.
 final class LyricsService: @unchecked Sendable {
     /// large-v3 turbo, ~630 MB: the size argmax recommends for recent iPhones
     /// (the Mac uses the full large-v3). Downloaded on first use.

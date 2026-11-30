@@ -620,8 +620,8 @@ final class DJModel: ObservableObject {
 
     // MARK: - lyrics
 
-    // Lyrics are looked up only when the user taps 搜尋 in the lyrics sheet
-    // (App Store build): nothing is fetched automatically on load.
+    // App Store build: the iPhone does not look lyrics up on the internet.
+    // They come from Whisper on the iPhone, or from the paired Mac.
 
     // MARK: - lyrics on the iPhone (Whisper) and by hand
 
@@ -667,7 +667,7 @@ final class DJModel: ObservableObject {
                 result = await Task.detached { await service.makeLyrics(title: title, audio: audio, status: status) }.value
             }
             lyricsBusy.remove(key)
-            if let r = result { saveLyrics(key, r) } else { setLyricsStatus(key, current == nil ? "人聲聽不出字，請用搜尋找歌詞" : "") }
+            if let r = result { saveLyrics(key, r) } else { setLyricsStatus(key, current == nil ? "人聲聽不出字" : "") }
         }
     }
 
@@ -692,26 +692,7 @@ final class DJModel: ObservableObject {
         saveLyrics(key, l)
     }
 
-    func searchLyrics(title: String, artist: String, duration: Double) async -> [LrcHit] {
-        var hits = await LrcLib.search(title: title, artist: artist)
-        if hits.isEmpty, !artist.isEmpty { hits = await LrcLib.search(q: "\(artist) \(title)") }
-        return LrcLib.rank(hits, duration: duration)
-    }
-
-    /// Picked by hand. With the vocals at hand, also time it word by word.
-    func pickLyrics(_ deck: Int, _ hit: LrcHit) {
-        guard let key = decks[deck].key else { return }
-        if let l = hit.lyrics {
-            saveLyrics(key, l)
-        } else if let plain = hit.plain {
-            let lines = plain.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            saveLyrics(key, SongLyrics(source: "lrclib", trackName: hit.trackName, artistName: hit.artistName,
-                                       lines: lines.map { LyricLine(t: 0, text: $0) }))
-        }
-        if autoLyrics || hit.synced == nil { timeLyrics(key: key, title: decks[deck].title) }
-    }
-
-    /// Word-timed lyrics from the Mac (Whisper on the vocals) replace LRCLIB's.
+    /// Word-timed lyrics from the Mac (Whisper on the vocals) replace the iPhone's.
     private func pollMacLyrics(key: String, macId: String) {
         Task {
             let deadline = Date().addingTimeInterval(20 * 60)

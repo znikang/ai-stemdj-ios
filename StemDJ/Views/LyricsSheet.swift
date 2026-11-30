@@ -1,32 +1,21 @@
 import SwiftUI
 
 /// Lyrics of one deck: all lines (tap = jump there, hold = "this line starts
-/// now"), earlier / later, iPhone word timing (Whisper), and search.
+/// now"), earlier / later, and iPhone transcription / word timing (Whisper).
+/// App Store build: no lyrics lookup on the internet.
 struct LyricsSheet: View {
     @EnvironmentObject var dj: DJModel
     @Environment(\.dismiss) private var dismiss
     let deck: Int
-    @State private var title = ""
-    @State private var artist = ""
-    @State private var hits: [LrcHit]?
-    @State private var searching = false
-    /// 「換一個版本」: the search instead of the lyrics (like Android).
-    @State private var searchMode = false
 
     var body: some View {
         let d = dj.decks[deck]
         NavigationStack {
             List {
-                if let l = d.lyrics, !searchMode {
+                if let l = d.lyrics {
                     Section {
                         LabeledContent("來源", value: l.sourceLabel)
                         if !l.trackName.isEmpty { LabeledContent("歌曲", value: "\(l.trackName) · \(l.artistName)") }
-                        Button {
-                            hits = nil
-                            searchMode = true
-                        } label: {
-                            Label("換一個版本（搜尋其他歌詞）", systemImage: "magnifyingglass")
-                        }
                         HStack {
                             Text(String(format: "時間微調 %+.1f 秒", Double(l.offsetMs ?? 0) / 1000)).monospacedDigit()
                             Spacer()
@@ -63,38 +52,9 @@ struct LyricsSheet: View {
                     }
                 } else if d.lyrics == nil {
                     Section {
-                        Text(d.lyricsStatus.isEmpty ? "還沒有歌詞。在下面搜尋歌名，或讓 iPhone 聽人聲寫出歌詞。" : d.lyricsStatus).foregroundStyle(Theme.dim)
+                        Text(d.lyricsStatus.isEmpty ? "還沒有歌詞。可以讓 iPhone 聽人聲寫出歌詞，或連 Mac 分軌（Mac 會找歌詞）。" : d.lyricsStatus).foregroundStyle(Theme.dim)
                         timingButton(d)
                     }
-                }
-                if searchMode || d.lyrics == nil {
-                Section("搜尋歌詞（LRCLIB）") {
-                    if d.lyrics != nil {
-                        Button { searchMode = false } label: { Label("回到目前的歌詞", systemImage: "chevron.left") }
-                    }
-                    TextField("歌名", text: $title)
-                    TextField("歌手（可以空白）", text: $artist)
-                    Button(searching ? "搜尋中…" : "搜尋") {
-                        run { await dj.searchLyrics(title: title, artist: artist, duration: d.duration) }
-                    }.disabled(title.isEmpty || searching)
-                    if let hits {
-                        if hits.isEmpty { Text("沒找到。試試只填歌名，或換成原文歌名。").foregroundStyle(Theme.dim) }
-                        ForEach(hits, id: \.id) { h in
-                            Button {
-                                dj.pickLyrics(deck, h)
-                                searchMode = false
-                                dismiss()
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(h.trackName) · \(h.artistName)").foregroundStyle(Theme.text)
-                                    Text(fmt(h.duration) + (d.duration > 0 ? "（這首 \(fmt(d.duration))）" : "")
-                                         + (h.synced != nil ? " · 有時間軸" : " · 純文字（會用人聲對時間）"))
-                                        .font(.caption).foregroundStyle(Theme.dim)
-                                }
-                            }
-                        }
-                    }
-                }
                 }
             }
             .navigationTitle("歌詞 · \(deck == 0 ? "A" : "B")")
@@ -102,11 +62,6 @@ struct LyricsSheet: View {
             .toolbar { Button("完成") { dismiss() } }
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
-            .onAppear {
-                let t = SongTags.fromFileTitle(d.title, duration: d.duration)
-                title = d.lyrics?.trackName.isEmpty == false ? d.lyrics!.trackName : t.title
-                artist = d.lyrics?.artistName.isEmpty == false ? d.lyrics!.artistName : t.artist
-            }
         }
     }
 
@@ -121,14 +76,6 @@ struct LyricsSheet: View {
                 Label(d.lyrics == nil ? (d.mixOnly ? "iPhone 聽寫歌詞（分軌後更準）" : "iPhone 聽寫歌詞（Whisper 聽人聲）")
                       : (d.mixOnly ? "用原曲聽寫對時間（分軌後更準）" : "iPhone 自動對時間（Whisper 聽人聲）"), systemImage: "waveform")
             }
-        }
-    }
-
-    private func run(_ f: @escaping () async -> [LrcHit]) {
-        searching = true
-        Task {
-            hits = await f()
-            searching = false
         }
     }
 }

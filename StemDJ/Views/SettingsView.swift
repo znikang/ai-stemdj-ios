@@ -28,7 +28,7 @@ struct SettingsView: View {
                 }
                 Section("關於") {
                     LabeledContent("版本", value: version)
-                    Text("分軌模型：htdemucs（Meta，MIT）、BS-RoFormer SW（jarredou）CC-BY-NC-SA-4.0，僅限非商業用途。ONNX Runtime（MIT），Eigen（MPL-2.0），demucs.onnx（MIT），時間伸縮 Signalsmith Stretch（MIT）。歌詞：lrclib.net。")
+                    Text("分軌模型：htdemucs（Meta，MIT）、BS-RoFormer SW（jarredou）CC-BY-NC-SA-4.0，僅限非商業用途。ONNX Runtime（MIT），Eigen（MPL-2.0），demucs.onnx（MIT），時間伸縮 Signalsmith Stretch（MIT）。語音辨識 WhisperKit（MIT）。")
                         .font(.caption).foregroundStyle(Theme.dim)
                 }
             }
