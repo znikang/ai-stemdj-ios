@@ -40,7 +40,7 @@ enum MacError: LocalizedError {
 /// Talks to the Mac app's RemoteServer (same protocol as the Android app):
 ///   GET /info · POST /pair {code, device} -> {token, name}
 ///   POST /jobs?name= (audio) -> {id} · GET /jobs/<id> -> {status, progress, stems, lyrics}
-///   GET /jobs/<id>/stems/<stem>.mp3 (MP3; older Macs: /stems/<stem> WAV) · GET /jobs/<id>/lyrics (200 / 202 pending / 404)
+///   GET /jobs/<id>/stems/<stem>.m4a (AAC; older Macs: /stems/<stem> WAV) · GET /jobs/<id>/lyrics (200 / 202 pending / 404)
 @MainActor
 final class MacClient: ObservableObject {
     @Published private(set) var found: [MacService] = []
@@ -237,12 +237,12 @@ final class MacClient: ObservableObject {
     private func downloadStems(_ mac: MacService, id: String, stems: [String], outDir: URL,
                                onStage: @escaping @MainActor (String, Double) -> Void) async throws {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
-        // MP3 (320 kbps, a tenth of the WAV) when the Mac's StemDJ can make it; an older one: WAV.
-        var ext = "mp3"
+        // AAC (.m4a 256 kbps, a fifth of the WAV) when the Mac's StemDJ can make it; an older one: WAV.
+        var ext = "m4a"
         for (i, name) in stems.enumerated() {
-            onStage(i == 0 ? "下載分軌（Mac 轉 MP3）" : "下載分軌", Double(i) / Double(stems.count))
+            onStage(i == 0 ? "下載分軌（Mac 轉 AAC）" : "下載分軌", Double(i) / Double(stems.count))
             var (tmp, r) = try await session.download(for: request(URL(string: "http://\(mac.host):\(mac.port)/jobs/\(id)/stems/\(name).\(ext)")!, "GET"))
-            if i == 0, ext == "mp3", (r as? HTTPURLResponse)?.statusCode == 404 {
+            if i == 0, ext == "m4a", (r as? HTTPURLResponse)?.statusCode == 404 {
                 ext = "wav"
                 try? FileManager.default.removeItem(at: tmp)
                 (tmp, r) = try await session.download(for: request(URL(string: "http://\(mac.host):\(mac.port)/jobs/\(id)/stems/\(name)")!, "GET"))

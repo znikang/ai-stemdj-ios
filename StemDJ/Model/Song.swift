@@ -5,9 +5,9 @@ import Foundation
 let kStemNames = ["drums", "bass", "other", "vocals", "guitar", "piano"]
 let kStemLabels = ["鼓", "貝斯", "其他", "人聲", "吉他", "鋼琴"]
 
-/// A separated song in the library: Documents/Songs/<key>/{song.json, <stem>.mp3|.m4a, beats.json, lyrics.json}.
-/// Stems are kept compressed: MP3 as the Mac sends them, AAC (.m4a) for the ones made
-/// here; WAVs from older versions are still read (and compressed at start).
+/// A separated song in the library: Documents/Songs/<key>/{song.json, <stem>.m4a, beats.json, lyrics.json}.
+/// Stems are kept as AAC (.m4a): as the Mac sends them, or encoded here; MP3 / WAV
+/// from earlier builds are still read (WAVs are compressed at start).
 /// The key is the same as the Mac's job id (SHA-256 of the first MB + size),
 /// so the same file always maps to the same entry on both sides.
 struct Song: Codable, Identifiable, Equatable {
@@ -42,9 +42,9 @@ final class SongStore {
 
     func dir(_ key: String) -> URL { root.appendingPathComponent(key, isDirectory: true) }
 
-    static let stemExtensions = ["mp3", "m4a", "wav"]
+    static let stemExtensions = ["m4a", "mp3", "wav"]
 
-    /// The file of one stem: MP3 (from the Mac), AAC (made here) or an older WAV.
+    /// The file of one stem: AAC (.m4a, from the Mac or made here), or an MP3 / WAV from an earlier build.
     func stemFile(_ key: String, _ name: String) -> URL? {
         for ext in Self.stemExtensions {
             let u = dir(key).appendingPathComponent("\(name).\(ext)")
