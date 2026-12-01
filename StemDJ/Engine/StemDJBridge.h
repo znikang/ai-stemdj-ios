@@ -3,6 +3,7 @@
 // Android app exposes over JNI (app/src/main/cpp/jni_bridge.cpp).
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,16 @@ void sdj_render(SDJEngine* e, float* left, float* right, int frames);
 // deck. Returns NULL, or an error message valid until the next call.
 const char* sdj_load_stems(SDJEngine* e, int deck, const char* const* paths, int count);
 void sdj_collect_garbage(SDJEngine* e);
+
+// Loading from audio decoded in Swift (stems are kept as MP3 / AAC): make a
+// track of `stems` stems, hand each one over as float stereo (copied, so the
+// Swift arrays can go right after), then put it on a deck. sdj_track_load takes
+// the track (freed, also on error); sdj_track_free only for one not loaded.
+typedef struct SDJTrack SDJTrack;
+SDJTrack* sdj_track_new(int stems, double sampleRate);
+void sdj_track_set(SDJTrack* t, int stem, const float* left, const float* right, int64_t frames);
+const char* sdj_track_load(SDJEngine* e, int deck, SDJTrack* t);
+void sdj_track_free(SDJTrack* t);
 
 void sdj_set_playing(SDJEngine* e, int deck, bool playing);
 void sdj_seek(SDJEngine* e, int deck, double seconds);
@@ -43,6 +54,9 @@ void sdj_deck_state(SDJEngine* e, int deck, float* out);
 // Beats of a (drums) WAV. Writes up to `capacity` beat times; returns the count
 // (0 = none). *bpm average tempo, *downbeat first beat of a bar.
 int sdj_analyze_beats(const char* wavPath, double* beats, int capacity, double* bpm, int* downbeat);
+// The same from decoded float stereo.
+int sdj_analyze_beats_pcm(const float* left, const float* right, int64_t frames, double sampleRate,
+                          double* beats, int capacity, double* bpm, int* downbeat);
 void sdj_set_beat_grid(SDJEngine* e, int deck, const double* beats, int count, int downbeat);
 void sdj_set_sync(SDJEngine* e, int deck, bool on);
 // LOOP: `beats` beats from the beat nearest the playhead (resizes a playing loop). false without beats.

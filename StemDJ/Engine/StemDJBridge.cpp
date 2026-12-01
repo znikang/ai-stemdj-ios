@@ -1,6 +1,7 @@
 #include "StemDJBridge.h"
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -49,6 +50,57 @@ const char* sdj_load_stems(SDJEngine* e, int deck, const char* const* paths, int
     return nullptr;
 }
 
+struct SDJTrack {
+    std::unique_ptr<TrackData> data;
+    std::vector<int64_t> frames;
+};
+
+SDJTrack* sdj_track_new(int stems, double sampleRate) {
+    auto* t = new (std::nothrow) SDJTrack();
+    if (!t) return nullptr;
+    t->data = std::make_unique<TrackData>();
+    t->data->numStems = std::clamp(stems, 1, kMaxStems);
+    t->data->sampleRate = sampleRate > 0 ? sampleRate : 44100.0;
+    t->frames.assign(static_cast<size_t>(t->data->numStems), 0);
+    return t;
+}
+
+void sdj_track_set(SDJTrack* t, int stem, const float* l, const float* r, int64_t frames) {
+    if (!t || stem < 0 || stem >= t->data->numStems || !l || !r || frames <= 0) return;
+    auto& pcm = t->data->pcm[static_cast<size_t>(stem)];
+    try {
+        pcm.resize(static_cast<size_t>(frames) * 2);
+    } catch (const std::bad_alloc&) {
+        return;  // stays empty: sdj_track_load reports it
+    }
+    auto q = [](float v) { return static_cast<int16_t>(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767.0f)); };
+    for (int64_t i = 0; i < frames; ++i) {
+        pcm[static_cast<size_t>(2 * i)] = q(l[i]);
+        pcm[static_cast<size_t>(2 * i + 1)] = q(r[i]);
+    }
+    t->frames[static_cast<size_t>(stem)] = frames;
+}
+
+const char* sdj_track_load(SDJEngine* e, int deck, SDJTrack* t) {
+    std::unique_ptr<SDJTrack> own(t);
+    std::lock_guard<std::mutex> g(e->control);
+    if (!t) {
+        e->lastError = "記憶體不足";
+        return e->lastError.c_str();
+    }
+    int64_t length = -1;
+    for (int64_t f : t->frames) length = length < 0 ? f : std::min(length, f);  // tolerate off-by-a-few
+    if (length < 2) {
+        e->lastError = "讀不到聲音";
+        return e->lastError.c_str();
+    }
+    t->data->length = length;
+    e->engine.deck(deck).loadTrack(std::move(t->data));
+    return nullptr;
+}
+
+void sdj_track_free(SDJTrack* t) { delete t; }
+
 void sdj_collect_garbage(SDJEngine* e) {
     std::lock_guard<std::mutex> g(e->control);
     e->engine.collectGarbage();
@@ -94,6 +146,19 @@ int sdj_analyze_beats(const char* path, double* beats, int capacity, double* bpm
     if (downbeat) *downbeat = r.downbeat;
     const int count = static_cast<int>(r.beats.size());
     if (beats && capacity > 0) std::copy_n(r.beats.begin(), std::min(count, capacity), beats);
+    return count;
+}
+
+int sdj_analyze_beats_pcm(const float* l, const float* r, int64_t frames, double sampleRate,
+                          double* beats, int capacity, double* bpm, int* downbeat) {
+    if (!l || !r || frames <= 0) return 0;
+    std::vector<float> mono(static_cast<size_t>(frames));
+    for (int64_t i = 0; i < frames; ++i) mono[static_cast<size_t>(i)] = 0.5f * (l[i] + r[i]);
+    const BeatInfo b = trackBeats(mono.data(), frames, sampleRate);
+    if (bpm) *bpm = b.bpm;
+    if (downbeat) *downbeat = b.downbeat;
+    const int count = static_cast<int>(b.beats.size());
+    if (beats && capacity > 0) std::copy_n(b.beats.begin(), std::min(count, capacity), beats);
     return count;
 }
 

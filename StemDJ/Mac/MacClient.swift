@@ -40,7 +40,7 @@ enum MacError: LocalizedError {
 /// Talks to the Mac app's RemoteServer (same protocol as the Android app):
 ///   GET /info · POST /pair {code, device} -> {token, name}
 ///   POST /jobs?name= (audio) -> {id} · GET /jobs/<id> -> {status, progress, stems, lyrics}
-///   GET /jobs/<id>/stems/<stem> (WAV) · GET /jobs/<id>/lyrics (200 / 202 pending / 404)
+///   GET /jobs/<id>/stems/<stem>.mp3 (MP3; older Macs: /stems/<stem> WAV) · GET /jobs/<id>/lyrics (200 / 202 pending / 404)
 @MainActor
 final class MacClient: ObservableObject {
     @Published private(set) var found: [MacService] = []
@@ -237,12 +237,19 @@ final class MacClient: ObservableObject {
     private func downloadStems(_ mac: MacService, id: String, stems: [String], outDir: URL,
                                onStage: @escaping @MainActor (String, Double) -> Void) async throws {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        // MP3 (320 kbps, a tenth of the WAV) when the Mac's StemDJ can make it; an older one: WAV.
+        var ext = "mp3"
         for (i, name) in stems.enumerated() {
-            onStage("下載分軌", Double(i) / Double(stems.count))
-            let (tmp, r) = try await session.download(for: request(URL(string: "http://\(mac.host):\(mac.port)/jobs/\(id)/stems/\(name)")!, "GET"))
+            onStage(i == 0 ? "下載分軌（Mac 轉 MP3）" : "下載分軌", Double(i) / Double(stems.count))
+            var (tmp, r) = try await session.download(for: request(URL(string: "http://\(mac.host):\(mac.port)/jobs/\(id)/stems/\(name).\(ext)")!, "GET"))
+            if i == 0, ext == "mp3", (r as? HTTPURLResponse)?.statusCode == 404 {
+                ext = "wav"
+                try? FileManager.default.removeItem(at: tmp)
+                (tmp, r) = try await session.download(for: request(URL(string: "http://\(mac.host):\(mac.port)/jobs/\(id)/stems/\(name)")!, "GET"))
+            }
             guard (r as? HTTPURLResponse)?.statusCode == 200 else { throw MacError.server("下載 \(name) 失敗") }
-            let dest = outDir.appendingPathComponent("\(name).wav")
-            try? FileManager.default.removeItem(at: dest)
+            let dest = outDir.appendingPathComponent("\(name).\(ext)")
+            for e in SongStore.stemExtensions { try? FileManager.default.removeItem(at: outDir.appendingPathComponent("\(name).\(e)")) }
             try FileManager.default.moveItem(at: tmp, to: dest)
         }
         try? id.write(to: outDir.appendingPathComponent("mac_id"), atomically: true, encoding: .utf8)

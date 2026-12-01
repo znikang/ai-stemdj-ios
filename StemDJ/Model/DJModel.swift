@@ -82,6 +82,7 @@ final class DJModel: ObservableObject {
         for d in 0..<2 { sdj_set_keylock(h, Int32(d), true) }
         songs = store.list()
         mac.startDiscovery()
+        compressOldSongs()
         // Playback state ~30x/s.
         timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.poll() }
@@ -121,6 +122,46 @@ final class DJModel: ObservableObject {
 
     func refreshLibrary() { songs = store.list() }
 
+    /// Songs from before compressed storage (WAVs): encoded to AAC one by one in the
+    /// background, a little after start; songs being separated are left alone.
+    private func compressOldSongs() {
+        let store = self.store
+        Task {
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            let busy = Set(localQueue.map(\.1) + Array(macTasks.keys) + [localCurrent].compactMap { $0 })
+            let keys = store.keysWithWavs().filter { !busy.contains($0) }
+            guard !keys.isEmpty else { return }
+            await Task.detached(priority: .background) {
+                for k in keys { store.compress(k) }
+            }.value
+            refreshLibrary()
+            flash("已把 \(keys.count) 首歌改存成壓縮檔（省空間）")
+        }
+    }
+
+    /// Decodes [files] (any format) one at a time into an engine track; the drums'
+    /// (or the original's) beats are worked out on the way if not known yet.
+    /// Blocking: call off the main thread. Returns the track, or throws.
+    nonisolated static func decodeTrack(_ files: [URL], store: SongStore, key: String, mix: Bool) throws -> (OpaquePointer, BeatFile?) {
+        guard let t = sdj_track_new(Int32(files.count), 44_100) else { throw LocalSeparator.SepError.message("記憶體不足") }
+        var beats = store.cachedBeats(key, mix: mix)
+        do {
+            for (i, url) in files.enumerated() {
+                let a = try LocalSeparator.decode(url)
+                if i == 0 && beats == nil { beats = store.analyzeBeats(key, mix: mix, a) }
+                a.left.withUnsafeBufferPointer { l in
+                    a.right.withUnsafeBufferPointer { r in
+                        sdj_track_set(t, Int32(i), l.baseAddress, r.baseAddress, Int64(min(l.count, r.count)))
+                    }
+                }
+            }
+        } catch {
+            sdj_track_free(t)
+            throw error
+        }
+        return (t, beats)
+    }
+
     func delete(_ song: Song) {
         for d in 0..<2 where decks[d].key == song.key {
             sdj_set_playing(h, Int32(d), false)
@@ -144,6 +185,7 @@ final class DJModel: ObservableObject {
         }
         let title = url.deletingPathExtension().lastPathComponent
         guard let key = SongStore.fileKey(local) else { return }
+        store.keepSource(local, key)  // kept compressed as picked: plays before the stems exist
         if store.hasStems(key), let song = songs.first(where: { $0.key == key }) {
             if let deck { load(song, to: deck) }
             return
@@ -206,6 +248,13 @@ final class DJModel: ObservableObject {
                     }
                 }.value
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                // Kept compressed: beats of the drums while it is a WAV, then the four stems -> AAC.
+                setJob(MacJob(id: key, title: title, stage: "壓縮存檔", progress: 1))
+                let songStore = self.store
+                await Task.detached(priority: .userInitiated) {
+                    _ = songStore.beats(key)
+                    songStore.compress(key)
+                }.value
                 let song = Song(key: key, title: title, engine: "iphone")
                 store.save(song)
                 if localQueue.isEmpty {
@@ -290,6 +339,8 @@ final class DJModel: ObservableObject {
                     self.setJob(MacJob(id: key, title: title, stage: stage, progress: p))
                 }
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+                let songStore = self.store
+                await Task.detached(priority: .userInitiated) { songStore.compress(key) }.value  // only an older Mac sends WAVs
                 var song = Song(key: key, title: title, engine: "mac")
                 song.macId = macId
                 store.save(song)
@@ -307,7 +358,7 @@ final class DJModel: ObservableObject {
 
     // MARK: - original first
 
-    /// Decodes the picked file and puts it on the deck as one track (cached as mix.wav).
+    /// Decodes the picked file (kept as source.<ext>) and puts it on the deck as one track.
     private func playMix(deck: Int, file: URL, key: String, title: String) {
         let d = Int32(deck)
         sdj_set_playing(h, d, false)
@@ -315,22 +366,21 @@ final class DJModel: ObservableObject {
         s.keylock = decks[deck].keylock
         s.source = file
         decks[deck] = s
-        let mix = store.mixURL(key)
+        let original = self.store.originalURL(key) ?? file
         let store = self.store
         let handle = h
         Task.detached(priority: .userInitiated) {
             var err: String?
+            var found: BeatFile?
             do {
-                if !FileManager.default.fileExists(atPath: mix.path) {
-                    let a = try LocalSeparator.decode(file)
-                    try SongStore.writeWav(left: a.left, right: a.right, sampleRate: 44_100, to: mix)
-                }
-                err = [mix.path].withCStrings { sdj_load_stems(handle, d, $0, 1).map { String(cString: $0) } }
+                let (track, b) = try DJModel.decodeTrack([original], store: store, key: key, mix: true)
+                found = b
+                err = sdj_track_load(handle, d, track).map { String(cString: $0) }
             } catch {
                 err = error.localizedDescription
             }
-            let loadError = err  // immutable copy for the main actor
-            let beats = loadError == nil ? store.beats(key, source: mix) : nil
+            let loadError = err  // immutable copies for the main actor
+            let beats = loadError == nil ? found : nil
             await MainActor.run { [weak self] in
                 guard let self, self.decks[deck].key == key else { return }
                 if let loadError { self.decks[deck].status = .error(loadError); return }
@@ -410,6 +460,8 @@ final class DJModel: ObservableObject {
                 try await mac.download(id: s.id, outDir: store.dir(key)) { stage, p in
                     self.setJob(MacJob(id: key, title: s.title, stage: stage, progress: p))
                 }
+                let songStore = self.store
+                await Task.detached(priority: .userInitiated) { songStore.compress(key) }.value  // only an older Mac sends WAVs
                 var song = Song(key: key, title: s.title, engine: "mac")
                 song.bpm = s.bpm
                 song.macId = s.id
@@ -473,15 +525,22 @@ final class DJModel: ObservableObject {
             s.stems = song.stems
             decks[deck] = s
         }
-        let paths = store.stemURLs(song.key).map(\.path)
+        let files = store.stemURLs(song.key)
         let store = self.store
         let handle = h
         Task.detached(priority: .userInitiated) {
-            // Load (~1 s for 6 stems) and beats off the main thread.
-            let err: String? = paths.withCStrings { ptrs in
-                sdj_load_stems(handle, d, ptrs, Int32(ptrs.count)).map { String(cString: $0) }
+            // Decode (stems are kept compressed: ~2–3 s for 6) and beats off the main thread.
+            var loadError: String?
+            var found: BeatFile?
+            do {
+                let (track, b) = try DJModel.decodeTrack(files, store: store, key: song.key, mix: false)
+                found = b
+                loadError = sdj_track_load(handle, d, track).map { String(cString: $0) }
+            } catch {
+                loadError = error.localizedDescription
             }
-            let beats = err == nil ? store.beats(song.key) : nil
+            let err = loadError
+            let beats = err == nil ? found : nil
             let lyrics = (try? Data(contentsOf: store.dir(song.key).appendingPathComponent("lyrics.json")))
                 .flatMap { try? JSONDecoder().decode(SongLyrics.self, from: $0) }
             await MainActor.run { [weak self] in
@@ -628,10 +687,7 @@ final class DJModel: ObservableObject {
     @Published private(set) var lyricsBusy = Set<String>()
 
     func vocalsOrMix(_ key: String) -> URL? {
-        let v = store.dir(key).appendingPathComponent("vocals.wav")
-        if FileManager.default.fileExists(atPath: v.path) { return v }
-        let m = store.mixURL(key)
-        return FileManager.default.fileExists(atPath: m.path) ? m : nil
+        store.stemFile(key, "vocals") ?? store.originalURL(key)
     }
 
     private func setLyricsStatus(_ key: String, _ s: String) {
