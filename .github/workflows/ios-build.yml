@@ -1,0 +1,25 @@
+name: iOS build check
+
+# Run by hand: compiles the app for iPhone (unsigned) on GitHub's macOS runner, to
+# catch Swift / C++ errors without a Mac. Not a release: nothing is installed or uploaded.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vendor libraries (ONNX Runtime, Eigen)
+        run: scripts/fetch_vendor.sh
+      - name: Build (iPhone, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project StemDJ.xcodeproj -scheme StemDJ -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build.log \
+            | grep -E "error:|warning: .*(Swift|unused)|BUILD (SUCCEEDED|FAILED)" | head -200
+      - name: Errors
+        if: failure()
+        run: grep -E "error:" build.log | sort -u | head -100
