@@ -109,7 +109,7 @@ final class LocalSeparator: @unchecked Sendable {
         onProgress("完成", 1)
     }
 
-    /// Frees the model (~1–2 GB) when no song is waiting, e.g. before Whisper runs.
+    /// Frees the model (~1–2 GB) when no song is waiting, e.g. before SenseVoice runs.
     func unload() {
         lock.lock()
         defer { lock.unlock() }

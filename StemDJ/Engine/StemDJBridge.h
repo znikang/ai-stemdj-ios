@@ -83,6 +83,21 @@ const char* sdj_separate(SDJSeparator* s, const float* left, const float* right,
 float sdj_separator_progress(SDJSeparator* s);
 void sdj_separator_cancel(SDJSeparator* s);
 
+// SenseVoice-Small (SenseVoiceBridge.cpp): word-timed lyrics. model.int8.onnx +
+// tokens.txt -> handle (NULL on failure).
+typedef struct SDJSenseVoice SDJSenseVoice;
+SDJSenseVoice* sdj_sv_create(const char* modelPath, const char* tokensPath, int threads);
+void sdj_sv_free(SDJSenseVoice* s);
+// 16 kHz mono in -1..1 -> UTF-8 JSON [{"text", "words": [{"w", "s", "e"}]}] (free it with
+// sdj_sv_free_string), NULL on failure or when cancelled. lang: "zh", "ja", "en", "ko",
+// "yue" or "" (detect). Slow: not on the main thread.
+char* sdj_sv_transcribe(SDJSenseVoice* s, const float* pcm, int64_t n, const char* lang);
+void sdj_sv_free_string(char* s);
+// Stops a running sdj_sv_transcribe (it returns NULL).
+void sdj_sv_cancel(void);
+// How far the running transcription is, 0..100.
+int sdj_sv_progress(void);
+
 #ifdef __cplusplus
 }
 #endif

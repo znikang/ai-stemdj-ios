@@ -104,8 +104,9 @@ objs.append(f"\t\t{ORT_BUILD} /* onnxruntime.xcframework in Frameworks */ = {{is
 objs.append(f"\t\t{FW_GROUP} = {{isa = PBXGroup; children = (\n\t\t\t\t{ORT_REF},\n\t\t\t); name = Frameworks; "
             f"sourceTree = \"<group>\"; }};\n")
 
-# Swift packages: WhisperKit (MIT) for word-timed lyrics on the iPhone.
-PACKAGES = [("WhisperKit", "https://github.com/argmaxinc/WhisperKit", "1.1.1")]
+# Swift packages: none now (WhisperKit was replaced by SenseVoice, Engine/sensevoice.cpp,
+# on the ONNX Runtime above). Entries: (name, repository URL, minimum version).
+PACKAGES = []
 pkg_refs, pkg_deps, pkg_builds = [], [], []
 for name, url, ver in PACKAGES:
     ref, dep, bld = oid("pkg", name), oid("pkgdep", name), oid("pkgbuild", name)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Lyrics of one deck: all lines (tap = jump there, hold = "this line starts
-/// now"), earlier / later, and iPhone transcription / word timing (Whisper).
+/// now"), earlier / later, and iPhone transcription / word timing (SenseVoice).
 /// App Store build: no lyrics lookup on the internet.
 struct LyricsSheet: View {
     @EnvironmentObject var dj: DJModel
@@ -73,8 +73,8 @@ struct LyricsSheet: View {
             Button {
                 dj.timeLyrics(key: key, title: d.title)
             } label: {
-                Label(d.lyrics == nil ? (d.mixOnly ? "iPhone 聽寫歌詞（分軌後更準）" : "iPhone 聽寫歌詞（Whisper 聽人聲）")
-                      : (d.mixOnly ? "用原曲聽寫對時間（分軌後更準）" : "iPhone 自動對時間（Whisper 聽人聲）"), systemImage: "waveform")
+                Label(d.lyrics == nil ? (d.mixOnly ? "iPhone 聽寫歌詞（分軌後更準）" : "iPhone 聽寫歌詞（SenseVoice 聽人聲）")
+                      : (d.mixOnly ? "用原曲聽寫對時間（分軌後更準）" : "iPhone 自動對時間（SenseVoice 聽人聲）"), systemImage: "waveform")
             }
         }
     }

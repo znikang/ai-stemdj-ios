@@ -1,0 +1,37 @@
+name: SenseVoice model
+
+# Run by hand once: takes model.int8.onnx and tokens.txt out of sherpa-onnx's official
+# SenseVoice-Small archive and publishes them as plain files in the release
+# "sensevoice-2024-07-17", which the app downloads (StemDJ/Lyrics/SenseVoice.swift):
+# iOS has no .tar.bz2 unpacker.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and unpack
+        run: |
+          curl -fL --retry 3 -o sv.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          tar xjf sv.tar.bz2
+          d=$(dirname "$(find . -name model.int8.onnx | head -1)")
+          cp "$d/model.int8.onnx" "$d/tokens.txt" .
+          [ -f "$d/LICENSE" ] && cp "$d/LICENSE" LICENSE-SenseVoice || true
+          ls -l model.int8.onnx tokens.txt
+          sha256sum model.int8.onnx tokens.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=sensevoice-2024-07-17
+          files="model.int8.onnx tokens.txt"
+          [ -f LICENSE-SenseVoice ] && files="$files LICENSE-SenseVoice"
+          gh release view $TAG -R ${{ github.repository }} >/dev/null 2>&1 \
+            || gh release create $TAG -R ${{ github.repository }} --title "SenseVoice-Small model (2024-07-17)" \
+                 --notes "SenseVoice-Small int8 (FunAudioLLM, sherpa-onnx export) for the iPhone's lyrics timing. Unpacked from https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models"
+          gh release upload $TAG $files --clobber -R ${{ github.repository }}

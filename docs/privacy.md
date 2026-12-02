@@ -15,7 +15,7 @@ StemDJ 是一個在 iPhone 上播放、分軌與混音你自己音樂檔的 App�
 
 ## 資料留在你的裝置
 - 你匯入的歌曲、分好的音軌、歌詞與設定，都存在 iPhone 上這個 App 自己的空間裡。刪除 App 就會一起刪除。
-- 分軌、拍點分析和 Whisper 歌詞對時間，都在 iPhone 上執行。
+- 分軌、拍點分析和 SenseVoice 歌詞對時間，都在 iPhone 上執行。
 
 ## 會連線的情況（只送出必要內容）
 - **下載模型**：第一次使用 iPhone 分軌或 iPhone 對歌詞時間時，從 GitHub 和 Hugging Face 下載模型檔。

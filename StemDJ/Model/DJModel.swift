@@ -58,7 +58,7 @@ final class DJModel: ObservableObject {
     let mac = MacClient()
     let local = LocalSeparator()
     let lyricsService = LyricsService()
-    /// After separating on the iPhone, time the lyrics to the vocals (Whisper).
+    /// After separating on the iPhone, time the lyrics to the vocals (SenseVoice).
     @Published var autoLyrics: Bool = UserDefaults.standard.object(forKey: "autoLyrics") as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoLyrics, forKey: "autoLyrics") }
     }
@@ -258,7 +258,7 @@ final class DJModel: ObservableObject {
                 let song = Song(key: key, title: title, engine: "iphone")
                 store.save(song)
                 if localQueue.isEmpty {
-                    // Give the memory back before Whisper (iOS limits each app).
+                    // Give the memory back before SenseVoice (iOS limits each app).
                     await Task.detached { sep.unload() }.value
                 }
                 if autoLyrics { timeLyrics(key: key, title: title) }
@@ -680,9 +680,9 @@ final class DJModel: ObservableObject {
     // MARK: - lyrics
 
     // App Store build: the iPhone does not look lyrics up on the internet.
-    // They come from Whisper on the iPhone, or from the paired Mac.
+    // They come from SenseVoice on the iPhone, or from the paired Mac.
 
-    // MARK: - lyrics on the iPhone (Whisper) and by hand
+    // MARK: - lyrics on the iPhone (SenseVoice) and by hand
 
     @Published private(set) var lyricsBusy = Set<String>()
 
@@ -703,7 +703,7 @@ final class DJModel: ObservableObject {
     }
 
     /// Word timing from this recording: aligns the current lyrics (or, with none,
-    /// writes down what is sung) with Whisper on the vocals stem (the mix if not
+    /// writes down what is sung) with SenseVoice on the vocals stem (the mix if not
     /// separated yet).
     func timeLyrics(key: String, title: String) {
         guard !lyricsBusy.contains(key), let audio = vocalsOrMix(key) else { return }
@@ -748,7 +748,7 @@ final class DJModel: ObservableObject {
         saveLyrics(key, l)
     }
 
-    /// Word-timed lyrics from the Mac (Whisper on the vocals) replace the iPhone's.
+    /// Word-timed lyrics from the Mac (recognised from the vocals) replace the iPhone's.
     private func pollMacLyrics(key: String, macId: String) {
         Task {
             let deadline = Date().addingTimeInterval(20 * 60)

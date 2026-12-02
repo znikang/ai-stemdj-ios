@@ -1,25 +1,14 @@
 import AVFoundation
 import Foundation
-import WhisperKit
 
 /// Word-timed lyrics on the iPhone:
 ///   - lyrics already on the phone (e.g. from the paired Mac) are aligned to
-///     what WhisperKit hears in the separated vocals, word by word
-///   - with none, the recognised text itself ("whisper")
-/// App Store build: nothing is looked up on the internet.
+///     what SenseVoice hears in the separated vocals, word by word
+///   - with none, the recognised text itself ("whisper": the transcript)
+/// App Store build: no lyrics are looked up on the internet (only the
+/// recognizer's model is downloaded once).
 final class LyricsService: @unchecked Sendable {
-    /// large-v3 turbo, ~630 MB: the size argmax recommends for recent iPhones
-    /// (the Mac uses the full large-v3). Downloaded on first use.
-    static let model = "openai_whisper-large-v3-v20240930_turbo_632MB"
-    private var whisper: WhisperKit?
-    private let lock = NSLock()
-
-    static var modelDir: URL {
-        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("whisper", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
-    }
+    private let senseVoice = SenseVoice()
 
     /// `audio`: the vocals stem (best) or the full mix. No lyrics to go by:
     /// writes down what is sung.
@@ -31,13 +20,13 @@ final class LyricsService: @unchecked Sendable {
         do {
             heard = try await transcribe(samples, language: nil, status: status)
         } catch {
-            status("Whisper 失敗：\(error.localizedDescription)")
+            status("SenseVoice 失敗：\(error.localizedDescription)")
             heard = []
         }
         return Self.combine(hit: nil, heard: heard, tags: tags)
     }
 
-    /// LRCLIB text + what Whisper heard -> the best lyrics we can make.
+    /// LRCLIB text + what was heard -> the best lyrics we can make.
     static func combine(hit: LrcHit?, heard: [(text: String, words: [HeardWord])], tags: SongTags) -> SongLyrics? {
         if let h = hit {
             let synced = h.synced.map(parseLRC) ?? []
@@ -74,10 +63,10 @@ final class LyricsService: @unchecked Sendable {
                           lines: r.lines, aligner: "iphone")
     }
 
-    // MARK: - Whisper
+    // MARK: - SenseVoice
 
     /// Main language of a lyrics text: kana -> ja, hangul -> ko, han -> zh, else en.
-    /// nil when there is nothing to go by (Whisper then detects it).
+    /// nil when there is nothing to go by (the recognizer then detects it).
     static func language(of text: String) -> String? {
         var kana = 0, hangul = 0, han = 0, latin = 0
         for u in text.unicodeScalars {
@@ -97,35 +86,19 @@ final class LyricsService: @unchecked Sendable {
     }
 
     private func transcribe(_ audio: [Float], language: String?, status: @escaping (String) -> Void) async throws -> [(text: String, words: [HeardWord])] {
-        let loaded = lock.withLock { whisper }
-        let w: WhisperKit
-        if let loaded { w = loaded } else {
-            status("第一次使用：下載 Whisper 模型（約 630 MB）…")
-            w = try await WhisperKit(WhisperKitConfig(model: Self.model, downloadBase: Self.modelDir))
-            lock.withLock { whisper = w }
+        if !SenseVoice.ready {
+            status("第一次使用：下載 SenseVoice 模型（約 \(SenseVoice.downloadMB) MB）…")
+            try await SenseVoice.download { p in status("下載 SenseVoice 模型 \(Int(p * 100))%") }
         }
-        status("聽寫人聲（Whisper）…")
-        let options = DecodingOptions(language: language, detectLanguage: language == nil,
-                                      wordTimestamps: true, chunkingStrategy: .vad)
-        let results = try await w.transcribe(audioArray: audio, decodeOptions: options)
-        let special = try NSRegularExpression(pattern: "<\\|[^|]*\\|>")
-        func clean(_ s: String) -> String {
-            special.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        var out: [(text: String, words: [HeardWord])] = []
-        for r in results {
-            for seg in r.segments {
-                let words = (seg.words ?? []).map { HeardWord(text: clean($0.word), start: Double($0.start), end: Double($0.end)) }
-                    .filter { !$0.text.isEmpty }
-                let text = clean(seg.text)
-                if !text.isEmpty && !words.isEmpty { out.append((text, words)) }
-            }
-        }
-        return out.sorted { ($0.words.first?.start ?? 0) < ($1.words.first?.start ?? 0) }
+        status("聽寫人聲（SenseVoice）…")
+        let sv = senseVoice
+        defer { sv.release() }  // give the memory back (iOS limits each app)
+        return try await Task.detached(priority: .userInitiated) {
+            try sv.transcribe(audio, language: language) { p in status("聽寫人聲（SenseVoice）\(p)%") }
+        }.value
     }
 
-    /// Any audio file -> 16 kHz mono float (what Whisper takes).
+    /// Any audio file -> 16 kHz mono float (what the recognizer takes).
     static func mono16k(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let inFmt = file.processingFormat

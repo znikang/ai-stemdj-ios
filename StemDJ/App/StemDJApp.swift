@@ -5,6 +5,11 @@ import UniformTypeIdentifiers
 struct StemDJApp: App {
     @StateObject private var dj = DJModel()
 
+    init() {
+        // WhisperKit was replaced by SenseVoice: free its model (~630 MB).
+        DispatchQueue.global(qos: .utility).async { SenseVoice.removeWhisper() }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

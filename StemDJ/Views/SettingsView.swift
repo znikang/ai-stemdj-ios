@@ -8,8 +8,8 @@ struct SettingsView: View {
             List {
                 Section("分軌") {
                     Toggle("匯入後自動分軌", isOn: $dj.autoSeparate)
-                    Toggle("iPhone 分完自動對歌詞時間（Whisper）", isOn: $dj.autoLyrics)
-                    Text("第一次會下載約 630 MB 的 Whisper 模型。Mac 分的歌由 Mac 對好傳回來。").font(.caption).foregroundStyle(Theme.dim)
+                    Toggle("iPhone 分完自動對歌詞時間（SenseVoice）", isOn: $dj.autoLyrics)
+                    Text("第一次會下載約 230 MB 的 SenseVoice 模型（中英日韓粵）。Mac 分的歌由 Mac 對好傳回來。").font(.caption).foregroundStyle(Theme.dim)
                     Text("不管開不開，匯入後原曲都可以馬上放；分好會出現「切換到分軌」。").font(.caption).foregroundStyle(Theme.dim)
                     Picker("匯入時用", selection: $dj.useMac) {
                         Text("iPhone · htdemucs 4 軌").tag(false)
@@ -28,7 +28,7 @@ struct SettingsView: View {
                 }
                 Section("關於") {
                     LabeledContent("版本", value: version)
-                    Text("分軌模型：htdemucs（Meta，MIT）、BS-RoFormer SW（jarredou）CC-BY-NC-SA-4.0，僅限非商業用途。ONNX Runtime（MIT），Eigen（MPL-2.0），demucs.onnx（MIT），時間伸縮 Signalsmith Stretch（MIT）。語音辨識 WhisperKit（MIT）。")
+                    Text("分軌模型：htdemucs（Meta，MIT）、BS-RoFormer SW（jarredou）CC-BY-NC-SA-4.0，僅限非商業用途。ONNX Runtime（MIT），Eigen（MPL-2.0），demucs.onnx（MIT），時間伸縮 Signalsmith Stretch（MIT）。語音辨識 SenseVoice-Small（FunAudioLLM，模型授權見 github.com/FunAudioLLM/SenseVoice），sherpa-onnx 轉檔（Apache-2.0）。")
                         .font(.caption).foregroundStyle(Theme.dim)
                 }
             }
