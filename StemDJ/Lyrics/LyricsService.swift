@@ -53,14 +53,55 @@ final class LyricsService: @unchecked Sendable {
 
     /// Aligns given lyrics (e.g. picked by hand) to the audio.
     func align(_ l: SongLyrics, audio: URL, status: @escaping (String) -> Void) async -> SongLyrics? {
-        guard let samples = try? Self.mono16k(audio),
-              let heard = try? await transcribe(samples, language: Self.language(of: l.lines.map(\.text).joined()), status: status),
-              !heard.isEmpty else { return nil }
+        let lines = l.lines.map(\.text)
         let times = l.lines.allSatisfy { $0.t == 0 } ? nil : l.lines.map(\.t)  // plain lyrics: no times
+        guard let samples = try? Self.mono16k(audio),
+              var heard = try? await transcribe(samples, language: Self.language(of: lines.joined(separator: " ")), status: status),
+              !heard.isEmpty else { return nil }
+        // English lines among Japanese (...) ones: heard again in English for those.
+        if let en = Self.englishLines(lines, times: times), let times {
+            status("歌詞有英文段落：再用英文聽一次…")
+            if let english = try? await transcribe(samples, language: "en", status: status), !english.isEmpty {
+                heard = Self.mergeByLine(main: heard, english: english, times: times, englishLines: en)
+            }
+        }
         let r = LyricsAligner.align(lines: l.lines.map(\.text), lrcTimes: times, heard: heard.flatMap(\.words))
         guard r.matched >= 0.3 else { return nil }
         return SongLyrics(source: "aligned", trackName: l.trackName, artistName: l.artistName, matched: r.matched,
                           lines: r.lines, aligner: "iphone")
+    }
+
+    // MARK: - songs mixing languages
+
+    /// Lyrics in one language with English lines among them (a Japanese song with an
+    /// English chorus...): which lines are English, or nil (one language, or no LRC
+    /// times to tell where each line is sung). Forced to the main language the English
+    /// comes out as katakana and matches nothing, so those lines are heard again in English.
+    static func englishLines(_ lines: [String], times: [Int]?) -> [Bool]? {
+        guard let times, times.count == lines.count,
+              let main = language(of: lines.joined(separator: " ")), main != "en" else { return nil }
+        let en = lines.map { language(of: $0) == "en" }
+        guard en.filter({ $0 }).count >= 2, en.filter({ !$0 }).count >= 2 else { return nil }
+        return en
+    }
+
+    /// Each LRC line takes the words heard in its own language: `main` (the lyrics'
+    /// language) or `english`.
+    static func mergeByLine(main: [(text: String, words: [HeardWord])], english: [(text: String, words: [HeardWord])],
+                            times: [Int], englishLines: [Bool]) -> [(text: String, words: [HeardWord])] {
+        func englishAt(_ t: Double) -> Bool {
+            // The line that started last (a little early counts).
+            guard let i = times.lastIndex(where: { Double($0) / 1000 <= t + 0.3 }) else { return false }
+            return englishLines[i]
+        }
+        func keep(_ segs: [(text: String, words: [HeardWord])], _ en: Bool) -> [(text: String, words: [HeardWord])] {
+            segs.compactMap { seg in
+                let w = seg.words.filter { englishAt($0.start) == en }
+                if w.isEmpty { return nil }
+                return (w.count == seg.words.count ? seg.text : w.map(\.text).joined(separator: " "), w)
+            }
+        }
+        return (keep(main, false) + keep(english, true)).sorted { ($0.words.first?.start ?? 0) < ($1.words.first?.start ?? 0) }
     }
 
     // MARK: - SenseVoice
